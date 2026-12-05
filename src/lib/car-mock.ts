@@ -1,3 +1,4 @@
+import { applyMazda6ObdSession } from "./car-obd-session"
 import type { CarViewerModelId } from "./car-model-loader"
 
 export type CarStatus = "parked" | "driving" | "idle"
@@ -36,6 +37,25 @@ export type CarSpec = {
   value: string
 }
 
+export type ObdTripSample = {
+  t_s: number
+  iso: string
+  speed_kmh: number
+  rpm: number
+  coolant_c: number
+  load_pct: number
+  throttle_pct: number | null
+  lat?: number
+  lng?: number
+  accuracy_m?: number
+}
+
+export type CarTripRoute = {
+  source: "gps" | "obd_inferred" | "charted"
+  path: [number, number][]
+  label?: string
+}
+
 export type CarTrip = {
   id: string
   title: string
@@ -46,6 +66,18 @@ export type CarTrip = {
   durationMin: number
   from: string
   to: string
+  peakSpeedKmh?: number
+  peakRpm?: number
+  telemetry?: ObdTripSample[]
+  /** Full GPS polyline when distinct from `route.path` (Android drive logs). */
+  gpsPath?: [number, number][]
+  route?: CarTripRoute
+}
+
+export type CarObdScanEvent = {
+  capturedAt: string
+  kind: string
+  artifact: string
 }
 
 export type DrivingSegment = {
@@ -104,12 +136,34 @@ export type CarObdLivePid = {
   unit?: string
 }
 
+export type CarObdReadiness = {
+  /** Continuous monitors complete since DTC clear */
+  sinceClearComplete: string[]
+  continuousIncompleteSinceClear?: string[]
+  /** Supported non-continuous monitors not complete (empty if none) */
+  nonContinuousIncomplete?: string[]
+  /** Monitors not advertised by ECU — not failures */
+  nonContinuousUnsupported?: string[]
+  /** Deprecated misleading list — kept empty when using v0.3 decode */
+  sinceClearNotComplete: string[]
+  continuousNotReady?: string[]
+  responderId?: string | null
+  rawBytes?: { A: string; B: string; C: string; D: string }
+  note?: string
+}
+
 export type CarObdSnapshot = {
   adapter: CarObdAdapter
   milOn: boolean | null
   lastScanAt: string | null
   dtcs: CarDtc[]
   livePids: CarObdLivePid[]
+  /** Emissions monitor completion from last scan */
+  readiness?: CarObdReadiness | null
+  sessionId?: string | null
+  /** e.g. capture file path */
+  sessionSource?: string | null
+  scanTimeline?: CarObdScanEvent[]
 }
 
 export type CarSnapshot = {
@@ -366,8 +420,9 @@ export const DEFAULT_CAR_ID: CarId = "mazda6"
 
 export function getCarSnapshot(id: CarId): CarSnapshot {
   const hit = CAR_CATALOG.find((c) => c.id === id)
-  if (!hit) return MAZDA6_CAR_SNAPSHOT
-  return hit.snapshot
+  const base = hit?.snapshot ?? MAZDA6_CAR_SNAPSHOT
+  if (id === "mazda6") return applyMazda6ObdSession(base)
+  return base
 }
 
 /** @deprecated use `getCarSnapshot` / `CAR_CATALOG` */

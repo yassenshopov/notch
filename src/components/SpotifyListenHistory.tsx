@@ -57,16 +57,16 @@ export function SpotifyListenHistory({
     }
   }, [load])
 
-  const fromNeon = history.length > 0
-  const items = fromNeon ? history : recent
+  const fromDb = history.length > 0
+  const items = fromDb ? history : recent
 
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
       <header className="shrink-0">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-black/40 dark:text-white/40">
-          {fromNeon ? "Your history" : "Listen again"}
+          {fromDb ? "Your history" : "Listen again"}
         </p>
-        {fromNeon ? (
+        {fromDb ? (
           <p className="mt-1 text-[11px] leading-relaxed text-black/35 dark:text-white/35">
             Saved history — tap a track to play
           </p>
@@ -76,7 +76,7 @@ export function SpotifyListenHistory({
         items={items}
         loading={loading}
         onPlayUri={onPlayUri}
-        showPlayedAt={fromNeon}
+        showPlayedAt={fromDb}
         emptyMessage="Play something with Notch running — listens save to your library automatically."
         className={scrollClassName}
       />

@@ -1,0 +1,397 @@
+{
+  "generatedAt": "2026-11-27T18:56:14.264347Z",
+  "vehicle": {
+    "vin": "JMZGH19F701192872",
+    "calibrationId": "LF4LF4KEF010LKTA000LFXA060FXA060",
+    "cvn_raw": "N_",
+    "ecuName": null
+  },
+  "adapter": {
+    "name": "Android-Vlink",
+    "firmware": "ELM327 v2.3 (clone)",
+    "port": "COM4",
+    "baud": 38400,
+    "obdProtocol": "ISO 15765-4 CAN (11-bit, 500 kbaud)"
+  },
+  "dtcSummary": {
+    "milOn": false,
+    "stored": [],
+    "pending": [],
+    "permanentSupported": false,
+    "permanent": [],
+    "freezeFrameAvailable": false
+  },
+  "readiness_sinceClear_pid0101": {
+    "milOn": false,
+    "storedDtcCount": 0,
+    "compressionIgnition": false,
+    "ignitionType": "Spark (gasoline)",
+    "testsComplete": [
+      "Misfire",
+      "Fuel system",
+      "Comprehensive component",
+      "Catalyst"
+    ],
+    "testsNotCompleteThisCycle": [
+      "Heated catalyst",
+      "Evaporative system",
+      "Secondary air"
+    ]
+  },
+  "readiness_thisCycle_pid0141": {
+    "milOn": false,
+    "storedDtcCount": 0,
+    "compressionIgnition": false,
+    "ignitionType": "Spark (gasoline)",
+    "testsComplete": [
+      "Misfire",
+      "Fuel system",
+      "Comprehensive component",
+      "Catalyst"
+    ],
+    "testsNotCompleteThisCycle": [
+      "Heated catalyst",
+      "Evaporative system",
+      "Secondary air"
+    ],
+    "continuousReady": [],
+    "continuousNotReady": [
+      "O2 B1S1",
+      "O2 heater B1S1",
+      "O2 B1S2",
+      "O2 heater B1S2",
+      "EGR and/or VVT",
+      "A/C refrigerant",
+      "Secondary air",
+      "Evap purge"
+    ]
+  },
+  "supportedPidBitmap_0120": [
+    "0121 \u2014 Distance traveled with MIL on",
+    "0130 \u2014 Warm-ups since codes cleared",
+    "0131 \u2014 Distance since codes cleared",
+    "0140 \u2014 PIDs supported [41-60]"
+  ],
+  "supportedPidBitmap_0140": [
+    "0141 \u2014 Monitor status this drive cycle",
+    "0142 \u2014 Control module voltage",
+    "0143 \u2014 PID 43",
+    "0144 \u2014 PID 44",
+    "0145 \u2014 PID 45",
+    "0147 \u2014 PID 47",
+    "0149 \u2014 Accelerator pedal position D",
+    "014A \u2014 PID 4A",
+    "014C \u2014 PID 4C"
+  ],
+  "allMode01Decoded": [
+    {
+      "pid": "0101",
+      "name": "Monitor status since DTC clear",
+      "elmRaw": "41 01 00 07 61 00",
+      "payloadBytes": [
+        "00",
+        "07"
+      ],
+      "decoded": "{\"milOn\":false,\"storedDtcCount\":0,\"compressionIgnition\":false,\"ignitionType\":\"Spark (gasoline)\",\"testsComplete\":[\"Misfire\",\"Fuel system\",\"Comprehensive component\",\"Catalyst\"],\"testsNotCompleteThisCycle\":[\"Heated catalyst\",\"Evaporative system\",\"Secondary air\"]}"
+    },
+    {
+      "pid": "0104",
+      "name": "Calculated engine load",
+      "elmRaw": "41 04 3B 41 04 3B",
+      "payloadBytes": [
+        "3B"
+      ],
+      "decoded": "23.1 %"
+    },
+    {
+      "pid": "0105",
+      "name": "Engine coolant temperature",
+      "elmRaw": "41 05 7E 41 05 7E",
+      "payloadBytes": [
+        "7E"
+      ],
+      "decoded": "86 \u00b0C"
+    },
+    {
+      "pid": "010C",
+      "name": "Engine RPM",
+      "elmRaw": "41 0C 0B 0A 41 0C",
+      "payloadBytes": [
+        "0B",
+        "0A"
+      ],
+      "decoded": "706.5 rpm"
+    },
+    {
+      "pid": "010D",
+      "name": "Vehicle speed",
+      "elmRaw": "41 0D 00 41 0D 00",
+      "payloadBytes": [
+        "00"
+      ],
+      "decoded": "0 km/h"
+    },
+    {
+      "pid": "010E",
+      "name": "Timing advance",
+      "elmRaw": "41 0E 90 41 0E 90",
+      "payloadBytes": [
+        "90"
+      ],
+      "decoded": "8.0\u00b0 BTDC"
+    },
+    {
+      "pid": "010F",
+      "name": "Intake air temperature",
+      "elmRaw": "41 0F 54 41 0F 54",
+      "payloadBytes": [
+        "54"
+      ],
+      "decoded": "44 \u00b0C IAT"
+    },
+    {
+      "pid": "0111",
+      "name": "Throttle position",
+      "elmRaw": "41 11 22 41 11 22",
+      "payloadBytes": [
+        "22"
+      ],
+      "decoded": "13.3 % throttle"
+    },
+    {
+      "pid": "011C",
+      "name": "OBD standards certification",
+      "elmRaw": "41 1C 06 41 1C 07",
+      "payloadBytes": [
+        "06"
+      ],
+      "decoded": "EOBD (Europe)"
+    },
+    {
+      "pid": "011F",
+      "name": "Run time since engine start",
+      "elmRaw": "41 1F 00 BA 41 1F",
+      "payloadBytes": [
+        "00",
+        "BA"
+      ],
+      "decoded": "186 s (3.1 min)"
+    },
+    {
+      "pid": "0120",
+      "name": "PIDs supported [21-40]",
+      "elmRaw": "41 20 80 01 80 01",
+      "payloadBytes": [
+        "80",
+        "01",
+        "80",
+        "01"
+      ],
+      "decoded": "0121 \u2014 Distance traveled with MIL on; 0130 \u2014 Warm-ups since codes cleared; 0131 \u2014 Distance since codes cleared; 0140 \u2014 PIDs supported [41-60]"
+    },
+    {
+      "pid": "0121",
+      "name": "Distance traveled with MIL on",
+      "elmRaw": "41 21 00 00 41 21",
+      "payloadBytes": [
+        "00",
+        "00"
+      ],
+      "decoded": "0 km with MIL on"
+    },
+    {
+      "pid": "0130",
+      "name": "Warm-ups since codes cleared",
+      "elmRaw": "41 30 FF 41 30 FF",
+      "payloadBytes": [
+        "FF"
+      ],
+      "decoded": "255 warm-ups since codes cleared (max 255 / not available)"
+    },
+    {
+      "pid": "0131",
+      "name": "Distance since codes cleared",
+      "elmRaw": "41 31 2C 3D 41 31",
+      "payloadBytes": [
+        "2C",
+        "3D"
+      ],
+      "decoded": "11325 km since codes cleared"
+    },
+    {
+      "pid": "0140",
+      "name": "PIDs supported [41-60]",
+      "elmRaw": "41 40 FA D0 00 00",
+      "payloadBytes": [
+        "FA",
+        "D0",
+        "00",
+        "00"
+      ],
+      "decoded": "0141 \u2014 Monitor status this drive cycle; 0142 \u2014 Control module voltage; 0143 \u2014 PID 43; 0144 \u2014 PID 44; 0145 \u2014 PID 45; 0147 \u2014 PID 47; 0149 \u2014 Accelerator pedal position D; 014A \u2014 PID 4A; 014C \u2014 PID 4C"
+    },
+    {
+      "pid": "0141",
+      "name": "Monitor status this drive cycle",
+      "elmRaw": "41 41 41 00 07 61",
+      "payloadBytes": [
+        "00",
+        "07",
+        "61",
+        "00"
+      ],
+      "decoded": "{\"milOn\":false,\"storedDtcCount\":0,\"compressionIgnition\":false,\"ignitionType\":\"Spark (gasoline)\",\"testsComplete\":[\"Misfire\",\"Fuel system\",\"Comprehensive component\",\"Catalyst\"],\"testsNotCompleteThisCycle\":[\"Heated catalyst\",\"Evaporative system\",\"Secondary air\"],\"continuousReady\":[],\"continuousNotReady\":[\"O2 B1S1\",\"O2 heater B1S1\",\"O2 B1S2\",\"O2 heater B1S2\",\"EGR and/or VVT\",\"A/C refrigerant\",\"Secondary air\",\"Evap purge\"]}"
+    },
+    {
+      "pid": "0142",
+      "name": "Control module voltage",
+      "elmRaw": "41 42 34 9A 41 42",
+      "payloadBytes": [
+        "34",
+        "9A"
+      ],
+      "decoded": "13.47 V"
+    },
+    {
+      "pid": "0149",
+      "name": "Accelerator pedal position D",
+      "elmRaw": "41 49 26 41 49 26",
+      "payloadBytes": [
+        "26"
+      ],
+      "decoded": "14.9 %"
+    }
+  ],
+  "idleHealthDecoded": [
+    {
+      "pid": "010C",
+      "name": "RPM",
+      "decoded": "708.0 rpm"
+    },
+    {
+      "pid": "010D",
+      "name": "Speed",
+      "decoded": "0 km/h"
+    },
+    {
+      "pid": "0104",
+      "name": "Engine load",
+      "decoded": "23.5 %"
+    },
+    {
+      "pid": "0105",
+      "name": "Coolant",
+      "decoded": "87 \u00b0C"
+    },
+    {
+      "pid": "0106",
+      "name": "STFT bank 1",
+      "decoded": "0.8 % STFT B1"
+    },
+    {
+      "pid": "0107",
+      "name": "LTFT bank 1",
+      "decoded": "3.1 % LTFT B1"
+    },
+    {
+      "pid": "010E",
+      "name": "Timing advance",
+      "decoded": "8.5\u00b0 BTDC"
+    },
+    {
+      "pid": "010F",
+      "name": "Intake air temp",
+      "decoded": "44 \u00b0C IAT"
+    },
+    {
+      "pid": "0110",
+      "name": "MAF",
+      "decoded": "2.0 g/s"
+    },
+    {
+      "pid": "0111",
+      "name": "Throttle",
+      "decoded": "13.3 % throttle"
+    },
+    {
+      "pid": "0142",
+      "name": "Control module voltage",
+      "decoded": "13.39 V"
+    },
+    {
+      "pid": "0103",
+      "name": "Fuel system status",
+      "decoded": "Bank1: Closed loop \u2014 using O\u2082 feedback; Bank2: 0x0"
+    }
+  ],
+  "mode06TestsDecoded": [
+    {
+      "tid": "0x00",
+      "tidName": "Rich to lean O\u2082 sensor threshold (B1S1)",
+      "testValue_uint16": 32768,
+      "testValue_int16": -32768,
+      "minLimit_uint16": 1,
+      "maxLimit_uint16": null,
+      "withinLimits": "incomplete frame",
+      "sourceResponse": "0600 46 00 80 00 00 01 >"
+    },
+    {
+      "tid": "0x01",
+      "tidName": "Lean to rich O\u2082 sensor threshold (B1S1)",
+      "testValue_uint16": 33824,
+      "testValue_int16": -31712,
+      "minLimit_uint16": 5,
+      "maxLimit_uint16": 0,
+      "withinLimits": false,
+      "sourceResponse": "0601 00A 0: 46 01 84 20 00 05 1: 00 00 01 00 00 00 00 >"
+    }
+  ],
+  "mode05": "No responses (ECU/dongle)",
+  "driveAnalysis": {
+    "samples": 26,
+    "duration_s": 195.0,
+    "movingTime_s": 140.4,
+    "maxSpeed_kmh": 40.0,
+    "maxRpm": 2082.0,
+    "avgSpeedWhenMoving_kmh": 17.7,
+    "estimatedDistance_km": 0.665,
+    "coolantStart_C": 95.0,
+    "coolantMin_C": 80.0,
+    "coolantEnd_C": 86.0
+  },
+  "distanceSinceClear_km_timeline": [
+    {
+      "capture": "scan_183155Z",
+      "km": 9806
+    },
+    {
+      "capture": "diag_184620Z",
+      "km": 9806
+    },
+    {
+      "capture": "safe_scan_184827Z",
+      "km": 11325
+    }
+  ],
+  "notchLivePidSupport": {
+    "010C_rpm": true,
+    "010D_speed": true,
+    "0105_coolant": true,
+    "0104_load": true,
+    "0111_throttle": true,
+    "012F_fuelLevel": false,
+    "0142_voltage": true
+  },
+  "sourceFiles": [
+    "scan_20261127T183155Z.json",
+    "drive_20261127T183649Z.csv",
+    "diag_20261127T184620Z.json",
+    "safe_scan_20261127T184827Z.json"
+  ],
+  "dataQualityNotes": [
+    "PID 0131 read 9806 km then 11325 km within one session (~+1519 km) while GPS-like lap was ~0.67 km \u2014 counter may be unreliable via this ELM clone; do not use as odometer.",
+    "PID 0130 returned 0xFF (not available / max).",
+    "CVN (0906) truncated by adapter.",
+    "Mode 06 TID 0x00 frame truncated (max limit missing)."
+  ]
+}

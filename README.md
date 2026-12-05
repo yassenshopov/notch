@@ -43,7 +43,7 @@ Settings, weather detail, Spotify, GitHub, Strava, calendar, air quality, market
 - Strava API (OAuth loopback `127.0.0.1:43111`)
 - Google Calendar API (OAuth loopback `127.0.0.1:43112`)
 - Year wallpaper PNG generation (`pngjs` in the main process)
-- Optional [Neon](https://neon.tech) Postgres (`DATABASE_URL`) for settings sync, GitHub/Strava/calendar/markets snapshots, Spotify listening history, and SSH stats (local JSON/kv-mirror fallbacks; OAuth tokens stay on disk only)
+- Optional hosted Postgres (`DATABASE_URL`, e.g. [Supabase](https://supabase.com)) for settings sync, GitHub/Strava/calendar/markets snapshots, Spotify listening history, and SSH stats (local JSON/kv-mirror fallbacks; OAuth tokens stay on disk only)
 
 ## Prerequisites
 
@@ -61,18 +61,18 @@ npm install
 
 Copy `.env.example` → `.env` and fill in what you use. Restart Notch after changing `.env`.
 
-### Neon (Postgres + Functions)
+### Postgres (Supabase)
 
-This repo is linked to Neon via `.neon` and `neon.ts`. After `neon login`:
+Notch uses **plain Postgres** from Electron (`electron/db.cjs` + `pg`). Point `.env` at your [Supabase](https://supabase.com) project (**Project Settings → Database → Connection string**):
+
+- `DATABASE_URL` — **Transaction** pooler (port `6543`) for normal queries
+- `DATABASE_URL_UNPOOLED` — **Session** or **Direct** (port `5432`) for migrations and Spotify bulk import
+
+The publishable/anon Supabase keys are for REST and auth clients only; this app needs the **database password** in the URI. For **settings sync with Clerk**, also set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` and follow [`docs/clerk-supabase.md`](docs/clerk-supabase.md). Migrations run when Electron starts. With `DATABASE_URL` set, Postgres holds **settings** (sync on save; newer copy wins on launch), **GitHub** / **Strava** snapshots, **Google Calendar** events, **markets** quotes, **Strava activity detail**, **Spotify** now playing + recent/listening history, **Spotify extended streaming history** (`spotify_streams` — import via `npm run import:spotify-history`, optional `SPOTIFY_EXTENDED_HISTORY_DIR`; live `api_recent` via Task Scheduler `npm run register:spotify-backfill-task` → every 15 min; `playback_watch` while Notch is open), **car trips** from Android, and **Mint/Pi SSH stats** — each with local `kv-mirror` fallbacks under Electron `userData`. OAuth tokens stay in local JSON only.
 
 ```bash
-neon deploy
-```
-
-That applies `neon.ts` and writes `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, and function env vars into `.env`. Migrations run when Electron starts. With `DATABASE_URL` set, Neon holds **settings** (sync on save; newer copy wins on launch), **GitHub** / **Strava** snapshots, **Google Calendar** events, **markets** quotes, **Strava activity detail**, **Spotify** now playing + recent/listening history, **Spotify extended streaming history** (`spotify_streams` — import via `npm run import:spotify-history`, optional `SPOTIFY_EXTENDED_HISTORY_DIR`; live `api_recent` via Task Scheduler `npm run register:spotify-backfill-task` → every 15 min; `playback_watch` while Notch is open), and **Mint/Pi SSH stats** — each with local `kv-mirror` fallbacks under Electron `userData`. OAuth tokens stay in local JSON only.
-
-```bash
-npm run verify:neon   # migrations + pooled query + deployed hello function
+npm run verify:db     # migrations + pooled query
+npm run sync:all-db # push settings + refresh integration snapshots (when configured)
 ```
 
 OAuth tokens stay in local JSON files in either mode.
@@ -136,7 +136,7 @@ npm run test:coverage
 npm run dist    # Windows NSIS installer → release/
 ```
 
-GitHub Actions runs `npm run lint`, `npm run test:coverage`, `npm run build`, and `npm run check:bundle` on pushes and pull requests to `main`. It does not run `npm run verify:neon`, `npm run verify:expand`, or `npm run dist` — run those locally (or add repo secrets for Neon in CI).
+GitHub Actions runs `npm run lint`, `npm run test:coverage`, `npm run build`, and `npm run check:bundle` on pushes and pull requests to `main`. It does not run `npm run verify:db`, `npm run verify:expand`, or `npm run dist` — run those locally (or add `DATABASE_URL` in CI if you want DB smoke tests).
 
 Use **`npm run dev`** or **`npm start`** for wallpaper regen and OAuth — not the browser tab alone.
 

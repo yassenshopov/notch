@@ -34,3 +34,9 @@ export function getStravaMapTileLayerProps(apiKeyOverride?: string): StravaMapTi
     subdomains: "abcd",
   }
 }
+
+/** CARTO key from a tile URL after async resolution in useStravaMapTiles. */
+export function parseCartoApiKeyFromTileUrl(url: string): string | undefined {
+  const match = url.match(/[?&]key=([^&]+)/)
+  return match ? decodeURIComponent(match[1]) : undefined
+}

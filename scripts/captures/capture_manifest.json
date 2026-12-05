@@ -1,0 +1,17 @@
+{
+  "generatedAt": "2026-11-27T19:52:17.358524Z",
+  "decoderVersion": "0.3.0",
+  "artifacts": {
+    "raw": [
+      "scan_20261127T183155Z.json",
+      "drive_20261127T183649Z.csv",
+      "diag_20261127T184620Z.json",
+      "safe_scan_20261127T184827Z.json"
+    ],
+    "decoded": [
+      "decoded_v2.json",
+      "decoded_master.json"
+    ]
+  },
+  "redactionNote": "Redact VIN in public exports; full VIN retained in local decode."
+}

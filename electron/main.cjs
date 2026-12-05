@@ -1,6 +1,7 @@
+require("./process-guards.cjs")
 const fs = require("fs")
 const path = require("path")
-require("dotenv").config({ path: path.join(__dirname, "../.env") })
+require("dotenv").config({ path: path.join(__dirname, "../.env"), override: true })
 const lifeAppEnv = path.resolve(__dirname, "../../life-app/.env")
 if (process.env.NOTCH_LOAD_LIFE_APP_ENV === "1" && fs.existsSync(lifeAppEnv)) {
   require("dotenv").config({ path: lifeAppEnv, override: false })
@@ -16,6 +17,7 @@ const {
   shell,
   ipcMain,
 } = require("electron")
+require("./process-guards.cjs").hardenAgainstElectronDialog()
 const settingsStore = require("./settings-store.cjs")
 const db = require("./db.cjs")
 const settingsPersistence = require("./settings-persistence.cjs")
@@ -410,18 +412,6 @@ registerServicesIpc(ipcMain, {
 
 if (gotLock) {
   app.whenReady().then(async () => {
-    const dbInit = await db.init()
-    if (db.isConfigured()) {
-      console.info(
-        `[notch] database=${dbInit.ok ? "ready" : "error"}${dbInit.error ? ` (${dbInit.error})` : ""}`,
-      )
-    }
-    if (dbInit.ok) {
-      const settingsBoot = await settingsPersistence.bootstrap().catch(() => null)
-      if (settingsBoot?.source === "neon") {
-        console.info("[notch] settings loaded from Neon")
-      }
-    }
     syncLaunchAtLogin()
     ensureStartMenuShortcut()
     createTray()
@@ -432,6 +422,25 @@ if (gotLock) {
       `[notch] renderer=${bundle.source}${bundle.staleDist ? " (dist stale — rebuild or use npm run dev)" : ""}`,
     )
     createWindow()
+
+    void db
+      .init()
+      .then(async (dbInit) => {
+        if (db.isConfigured()) {
+          console.info(
+            `[notch] database=${dbInit.ok ? "ready" : "error"}${dbInit.error ? ` (${dbInit.error})` : ""}`,
+          )
+        }
+        if (dbInit.ok) {
+          const settingsBoot = await settingsPersistence.bootstrap().catch(() => null)
+          if (settingsBoot?.source === "db") {
+            console.info("[notch] settings loaded from database")
+          }
+        }
+      })
+      .catch((err) => {
+        console.error("[notch] database bootstrap failed:", err)
+      })
 
     if (process.env.NOTCH_VERIFY_EXPAND === "1") {
       require("fs").writeFileSync(

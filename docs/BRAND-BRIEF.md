@@ -158,7 +158,7 @@ User toggles each face in **Settings → Island**. Default rotation interval ~5 
 1. **Year wallpaper** — Full-year, GitHub-contribution-style **week-column heatmap** (past / future / today colors); optional auto-apply on Windows desktop; can sync to Linux Mint over SSH. Default “today” accent: `#ff5f00`.
 2. **Live activities** — Precipitation alerts and Cursor usage warnings on the pill; snooze/remind behavior.
 3. **Privacy mode** — Masks emails, hosts, logins in UI for screenshots/sharing.
-4. **Neon Postgres sync (optional)** — Cloud backup for settings snapshots and integration data; local-first with mirror fallback.
+4. **Postgres sync (optional)** — Cloud backup for settings snapshots and integration data; local-first with mirror fallback.
 5. **Click-outside dismiss** — Transparent fullscreen shell when expanded so the rest of the desktop stays usable.
 
 ---

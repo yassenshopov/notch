@@ -1,5 +1,4 @@
 const crypto = require("crypto")
-const { Pool } = require("@neondatabase/serverless")
 const db = require("./db.cjs")
 const { insertStreamRows } = require("./spotify-library.cjs")
 
@@ -8,26 +7,11 @@ const SOURCE_PLAYBACK = "playback_watch"
 
 const MIN_PLAYBACK_MS = 15_000
 
-/** @type {import("@neondatabase/serverless").Pool | null} */
-let pool = null
-
 /** @type {{ trackId: string, track: object, startedAt: number, durationMs: number } | null} */
 let playbackSession = null
 
 /** @type {Promise<unknown> | null} */
 let ingestInflight = null
-
-function directConnectionString() {
-  const direct = String(process.env.DATABASE_URL_UNPOOLED || "").trim()
-  return direct || String(process.env.DATABASE_URL || "").trim()
-}
-
-function getPool() {
-  if (!pool) {
-    pool = new Pool({ connectionString: directConnectionString() })
-  }
-  return pool
-}
 
 function liveRowHash({ sourceType, playedAt, trackUri, trackId, msPlayed = 0 }) {
   const payload = [
@@ -138,12 +122,18 @@ async function insertRows(rows) {
     return { inserted: 0, skipped: true, error: "database_not_configured" }
   }
 
-  const client = await getPool().connect()
+  const sql = db.getSql()
+  if (!sql) {
+    return { inserted: 0, skipped: true, error: "database_not_configured" }
+  }
+
   try {
-    const inserted = await insertStreamRows(client, rows)
+    const inserted = await insertStreamRows(sql, rows)
     return { inserted }
-  } finally {
-    client.release()
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error("[notch] spotify live ingest:", message)
+    return { inserted: 0, error: message }
   }
 }
 
@@ -184,7 +174,7 @@ function onPlaybackStatus(status) {
 
   if (playbackSession && trackId && playbackSession.trackId !== trackId) {
     const row = flushPlaybackSession(progressMs)
-    if (row) void insertRows([row])
+    if (row) void insertRows([row]).catch(() => {})
   }
 
   if (trackId && isPlaying) {
@@ -203,7 +193,7 @@ function onPlaybackStatus(status) {
 
   if (playbackSession && !isPlaying) {
     const row = flushPlaybackSession(progressMs)
-    if (row) void insertRows([row])
+    if (row) void insertRows([row]).catch(() => {})
   }
 }
 

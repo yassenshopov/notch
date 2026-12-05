@@ -3,7 +3,7 @@ const fs = require("fs")
 const os = require("os")
 const path = require("path")
 const { app } = require("electron")
-const { Pool } = require("@neondatabase/serverless")
+const { Pool } = require("pg")
 const db = require("./db.cjs")
 const spotifyApi = require("./spotify.cjs")
 
@@ -11,8 +11,41 @@ const EXPORT_GLOB_PREFIXES = ["Streaming_History_Audio", "Streaming_History_Vide
 const INSERT_BATCH = 400
 
 function directConnectionString() {
-  const direct = String(process.env.DATABASE_URL_UNPOOLED || "").trim()
-  return direct || String(process.env.DATABASE_URL || "").trim()
+  const direct = String(
+    process.env.DATABASE_URL_UNPOOLED ||
+      process.env.SUPABASE_DATABASE_URL_UNPOOLED ||
+      "",
+  ).trim()
+  const pooled = String(
+    process.env.DATABASE_URL || process.env.SUPABASE_DATABASE_URL || "",
+  ).trim()
+  return direct || pooled
+}
+
+function directPoolOptions() {
+  const connectionString = directConnectionString()
+  const opts = { connectionString }
+  if (/sslmode=require/i.test(connectionString) || /supabase\.co/i.test(connectionString)) {
+    opts.ssl = { rejectUnauthorized: false }
+  }
+  return opts
+}
+
+/** Electron userData, or Roaming\\notch when CLI runs under plain Node (import script). */
+function notchUserDataDir() {
+  try {
+    if (app && typeof app.getPath === "function") {
+      return app.getPath("userData")
+    }
+  } catch {
+    // Electron not started
+  }
+  const roaming =
+    process.env.APPDATA ||
+    (process.platform === "darwin"
+      ? path.join(os.homedir(), "Library", "Application Support")
+      : path.join(os.homedir(), "AppData", "Roaming"))
+  return path.join(roaming, "notch")
 }
 
 function trackIdFromUri(uri) {
@@ -252,7 +285,13 @@ async function insertStreamRows(client, rows) {
     VALUES ${values.join(",")}
     ON CONFLICT (row_hash) DO NOTHING
   `
-  const res = await client.query(sql, params)
+  let res
+  try {
+    res = await client.query(sql, params, { fullResults: true })
+  } catch {
+    res = await client.query(sql, params)
+  }
+  if (Array.isArray(res)) return 0
   return res.rowCount ?? 0
 }
 
@@ -280,7 +319,7 @@ function resolveImportDirectory(dir) {
   if (!resolved || !fs.existsSync(resolved)) {
     return { ok: false, error: "directory_not_found", path: resolved }
   }
-  const bases = [os.homedir(), app.getPath("userData")]
+  const bases = [os.homedir(), notchUserDataDir()]
   const envDir = process.env.SPOTIFY_EXTENDED_HISTORY_DIR
   if (envDir) bases.push(path.resolve(envDir))
   const allowed = bases.some((base) => {
@@ -308,7 +347,13 @@ async function importDirectory(dir, options = {}) {
     return { ok: false, error: "no_export_files", path: sourcePath }
   }
 
-  const pool = new Pool({ connectionString: directConnectionString() })
+  const pool = new Pool(directPoolOptions())
+  pool.on("error", (err) => {
+    console.error(
+      "[notch] spotify import pool error:",
+      err instanceof Error ? err.message : String(err),
+    )
+  })
   const client = await pool.connect()
   let runId = null
   let filesProcessed = 0

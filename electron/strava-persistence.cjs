@@ -77,7 +77,7 @@ async function readActivityIndex() {
     if (!meta?.athlete_id) {
       if (fileFallback) {
         await importFileIndexToDb(fileFallback).catch((err) => {
-          console.warn("[notch] strava json→neon import failed:", err?.message || err)
+          console.warn("[notch] strava json→db import failed:", err?.message || err)
         })
         return fileFallback
       }
@@ -101,7 +101,7 @@ async function readActivityIndex() {
       activities,
     }
   } catch (err) {
-    console.warn("[notch] strava readActivityIndex (neon) failed:", err?.message || err)
+    console.warn("[notch] strava readActivityIndex (db) failed:", err?.message || err)
     return fileFallback
   }
 }
@@ -160,7 +160,7 @@ async function writeActivityIndex(payload) {
       await upsertActivityChunk(sql, athleteId, chunk)
     }
   } catch (err) {
-    console.warn("[notch] strava writeActivityIndex (neon) failed:", err?.message || err)
+    console.warn("[notch] strava writeActivityIndex (db) failed:", err?.message || err)
   }
 }
 
@@ -185,7 +185,7 @@ async function writeHeatmapCache(athleteId, heatmap) {
         updated_at = now()
     `
   } catch (err) {
-    console.warn("[notch] strava writeHeatmapCache (neon) failed:", err?.message || err)
+    console.warn("[notch] strava writeHeatmapCache (db) failed:", err?.message || err)
   }
 }
 
@@ -223,7 +223,7 @@ async function readStatusSnapshot() {
       return { payload: row.payload, syncedAt, athleteId: row.athlete_id }
     }
   } catch (err) {
-    console.warn("[notch] strava readStatusSnapshot (neon) failed:", err?.message || err)
+    console.warn("[notch] strava readStatusSnapshot (db) failed:", err?.message || err)
   }
 
   if (!payload) return null
@@ -252,7 +252,7 @@ async function writeStatusSnapshot(athleteId, payload) {
         updated_at = now()
     `
   } catch (err) {
-    console.warn("[notch] strava writeStatusSnapshot (neon) failed:", err?.message || err)
+    console.warn("[notch] strava writeStatusSnapshot (db) failed:", err?.message || err)
   }
 }
 
@@ -288,7 +288,7 @@ async function clearStravaCache() {
     await sql`DELETE FROM strava_status_snapshot`
     await sql`DELETE FROM app_kv_snapshots WHERE namespace = 'strava_activity'`
   } catch (err) {
-    console.warn("[notch] strava clearStravaCache (neon) failed:", err?.message || err)
+    console.warn("[notch] strava clearStravaCache (db) failed:", err?.message || err)
   }
 }
 

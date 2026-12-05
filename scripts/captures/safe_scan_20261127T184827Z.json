@@ -1,0 +1,197 @@
+{
+  "capturedAt": "2026-11-27T18:48:27.817458+00:00",
+  "port": "COM4",
+  "readOnly": true,
+  "note": "No code clear, no actuator tests, no writes.",
+  "adapter": "ATI\rELM327 v2.3\r\r>",
+  "supportedPidCount": 18,
+  "extendedMode01": [
+    {
+      "pid": "0101",
+      "raw": "41 01 00 07 61 00",
+      "decoded": "00 07 61 00 41 01 00 04 00 00"
+    },
+    {
+      "pid": "0104",
+      "raw": "41 04 3B 41 04 3B",
+      "decoded": "23.1 %",
+      "label": "Engine load"
+    },
+    {
+      "pid": "0105",
+      "raw": "41 05 7E 41 05 7E",
+      "decoded": "86 \u00b0C",
+      "label": "Coolant"
+    },
+    {
+      "pid": "010C",
+      "raw": "41 0C 0B 0A 41 0C",
+      "decoded": "706.5 rpm",
+      "label": "RPM"
+    },
+    {
+      "pid": "010D",
+      "raw": "41 0D 00 41 0D 00",
+      "decoded": "0 km/h",
+      "label": "Speed"
+    },
+    {
+      "pid": "010E",
+      "raw": "41 0E 90 41 0E 90",
+      "decoded": "8.0 \u00b0 timing",
+      "label": "Timing advance"
+    },
+    {
+      "pid": "010F",
+      "raw": "41 0F 54 41 0F 54",
+      "decoded": "44 \u00b0C IAT",
+      "label": "Intake air temp"
+    },
+    {
+      "pid": "0111",
+      "raw": "41 11 22 41 11 22",
+      "decoded": "13.3 % throttle",
+      "label": "Throttle"
+    },
+    {
+      "pid": "011C",
+      "raw": "41 1C 06 41 1C 07",
+      "decoded": "06 41 1C 07"
+    },
+    {
+      "pid": "011F",
+      "raw": "41 1F 00 BA 41 1F",
+      "decoded": "186 s runtime",
+      "label": "Seconds since start"
+    },
+    {
+      "pid": "0120",
+      "raw": "41 20 80 01 80 01",
+      "decoded": "80 01 80 01 41 20 80 15 90 11"
+    },
+    {
+      "pid": "0121",
+      "raw": "41 21 00 00 41 21",
+      "decoded": "0 km w/ MIL"
+    },
+    {
+      "pid": "0130",
+      "raw": "41 30 FF 41 30 FF",
+      "decoded": "FF 41 30 FF"
+    },
+    {
+      "pid": "0131",
+      "raw": "41 31 2C 3D 41 31",
+      "decoded": "11325 km since clear"
+    },
+    {
+      "pid": "0140",
+      "raw": "41 40 FA D0 00 00",
+      "decoded": "FA D0 00 00 41 40 C0 80 00 00"
+    },
+    {
+      "pid": "0141",
+      "raw": "41 41 41 00 07 61",
+      "decoded": "41 00 07 61 61 41 41 00 04 00 00"
+    },
+    {
+      "pid": "0142",
+      "raw": "41 42 34 9A 41 42",
+      "decoded": "13.47 V",
+      "label": "Control module voltage"
+    },
+    {
+      "pid": "0149",
+      "raw": "41 49 26 41 49 26",
+      "decoded": "26 41 49 26"
+    }
+  ],
+  "idleHealth": {
+    "hint": "Parked, ignition on \u2014 trims/MAF/MAP at idle",
+    "readings": [
+      {
+        "pid": "010C",
+        "raw": "41 0C 0B 10 41 0C",
+        "decoded": "708.0 rpm",
+        "label": "RPM"
+      },
+      {
+        "pid": "010D",
+        "raw": "41 0D 00 41 0D 00",
+        "decoded": "0 km/h",
+        "label": "Speed"
+      },
+      {
+        "pid": "0104",
+        "raw": "41 04 3C 41 04 3C",
+        "decoded": "23.5 %",
+        "label": "Engine load"
+      },
+      {
+        "pid": "0105",
+        "raw": "41 05 7F 41 05 7F",
+        "decoded": "87 \u00b0C",
+        "label": "Coolant"
+      },
+      {
+        "pid": "0106",
+        "raw": "41 06 81",
+        "decoded": "0.8 % STFT B1",
+        "label": "STFT bank 1"
+      },
+      {
+        "pid": "0107",
+        "raw": "41 07 84",
+        "decoded": "3.1 % LTFT B1",
+        "label": "LTFT bank 1"
+      },
+      {
+        "pid": "010E",
+        "raw": "41 0E 91 41 0E 91",
+        "decoded": "8.5 \u00b0 timing",
+        "label": "Timing advance"
+      },
+      {
+        "pid": "010F",
+        "raw": "41 0F 54 41 0F 54",
+        "decoded": "44 \u00b0C IAT",
+        "label": "Intake air temp"
+      },
+      {
+        "pid": "0110",
+        "raw": "41 10 00 C8",
+        "decoded": "2.0 g/s MAF",
+        "label": "MAF"
+      },
+      {
+        "pid": "0111",
+        "raw": "41 11 22 41 11 22",
+        "decoded": "13.3 % throttle",
+        "label": "Throttle"
+      },
+      {
+        "pid": "0142",
+        "raw": "41 42 34 50 41 42",
+        "decoded": "13.39 V",
+        "label": "Control module voltage"
+      },
+      {
+        "pid": "0103",
+        "raw": "41 03 02 00",
+        "decoded": "bank1=CL, bank2=0x0",
+        "label": "Fuel system status"
+      }
+    ]
+  },
+  "mode05_oxygenMonitorTests": [],
+  "mode06_onBoardMonitorTests": [
+    {
+      "tid": "0600",
+      "response": "0600 46 00 80 00 00 01 >"
+    },
+    {
+      "tid": "0601",
+      "response": "0601 00A 0: 46 01 84 20 00 05 1: 00 00 01 00 00 00 00 >"
+    }
+  ]
+}

@@ -22,7 +22,10 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@notch/vehicle": ["./capacitor-plugins/notch-vehicle/src/index.ts"]
+    }
   },
-  "include": ["src"]
+  "include": ["src", "capacitor-plugins/notch-vehicle/src"]
 }

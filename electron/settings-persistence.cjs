@@ -2,7 +2,7 @@ const fs = require("fs")
 const path = require("path")
 const { app } = require("electron")
 const kv = require("./snapshot-kv.cjs")
-const { sanitizeSettingsForNeon } = require("./settings-neon-sanitize.cjs")
+const { sanitizeSettingsForDb } = require("./settings-db-sanitize.cjs")
 
 const NS = "settings"
 const KIND = "default"
@@ -19,7 +19,7 @@ function fileMtime() {
   }
 }
 
-async function pullFromNeonIfNewer() {
+async function pullFromDbIfNewer() {
   const row = await kv.readWithMeta(NS, KIND)
   if (!row?.payload || typeof row.payload !== "object") return false
   const dbAt = row.syncedAt ?? 0
@@ -29,9 +29,9 @@ async function pullFromNeonIfNewer() {
   return true
 }
 
-async function pushToNeon(settings) {
+async function pushToDb(settings) {
   if (!settings || typeof settings !== "object") return
-  await kv.write(NS, KIND, sanitizeSettingsForNeon(settings))
+  await kv.write(NS, KIND, sanitizeSettingsForDb(settings))
 }
 
 async function bootstrap() {
@@ -45,16 +45,16 @@ async function bootstrap() {
 
   if (!fileExists && row?.payload) {
     fs.writeFileSync(settingsPath(), JSON.stringify(row.payload, null, 2), "utf8")
-    return { source: "neon" }
+    return { source: "db" }
   }
 
   if (fileExists) {
-    const pulled = await pullFromNeonIfNewer()
-    if (pulled) return { source: "neon" }
+    const pulled = await pullFromDbIfNewer()
+    if (pulled) return { source: "db" }
     if (!row?.payload) {
       try {
         const file = JSON.parse(fs.readFileSync(settingsPath(), "utf8"))
-        await pushToNeon(file)
+        await pushToDb(file)
         return { source: "imported_file" }
       } catch {
         // ignore
@@ -65,13 +65,13 @@ async function bootstrap() {
   return { source: "file" }
 }
 
-async function clearNeon() {
+async function clearDb() {
   await kv.remove(NS, KIND)
 }
 
 module.exports = {
   bootstrap,
-  pushToNeon,
-  pullFromNeonIfNewer,
-  clearNeon,
+  pushToDb,
+  pullFromDbIfNewer,
+  clearDb,
 }

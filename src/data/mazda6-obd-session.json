@@ -1,0 +1,92 @@
+{
+  "sessionId": "2026-11-27-com4",
+  "lastScanAt": "2026-11-27T18:56:14.264347Z",
+  "adapter": {
+    "name": "Android-Vlink",
+    "model": "ELM327 v2.3",
+    "port": "COM4",
+    "baud": 38400,
+    "protocol": "ISO 15765-4 CAN (11-bit, 500 kbaud)"
+  },
+  "dtcSummary": {
+    "milOn": false,
+    "stored": [],
+    "pending": []
+  },
+  "readiness": {
+    "sinceClearComplete": [
+      "Misfire",
+      "Fuel system",
+      "Comprehensive component",
+      "Catalyst",
+      "O2 sensor",
+      "O2 sensor heater"
+    ],
+    "sinceClearNotComplete": [],
+    "continuousIncompleteSinceClear": [],
+    "nonContinuousIncomplete": [],
+    "nonContinuousUnsupported": [
+      "Heated catalyst",
+      "Evaporative system",
+      "Secondary air",
+      "A/C refrigerant",
+      "EGR and/or VVT"
+    ],
+    "responderId": null,
+    "rawBytes": { "A": "00", "B": "07", "C": "61", "D": "00" },
+    "decoderVersion": "0.3.0"
+  },
+  "livePidsIdle": [
+    { "pid": "010C", "label": "Engine RPM", "value": "708", "unit": "rpm" },
+    { "pid": "010D", "label": "Vehicle speed", "value": "0", "unit": "km/h" },
+    { "pid": "0105", "label": "Coolant temp", "value": "87", "unit": "°C" },
+    { "pid": "0104", "label": "Engine load", "value": "23.5", "unit": "%" },
+    { "pid": "0111", "label": "Throttle", "value": "13.3", "unit": "%" },
+    { "pid": "012F", "label": "Fuel level", "value": null, "unit": "%" },
+    { "pid": "0142", "label": "ECU voltage", "value": "13.39", "unit": "V" },
+    { "pid": "0106", "label": "STFT bank 1", "value": "+0.8", "unit": "%" },
+    { "pid": "0107", "label": "LTFT bank 1", "value": "+3.1", "unit": "%" },
+    { "pid": "0110", "label": "MAF", "value": "2.0", "unit": "g/s" },
+    { "pid": "0103", "label": "Fuel system", "value": "Closed loop", "unit": null }
+  ],
+  "ecu": {
+    "calibrationId": "LF4LF4KEF010LKTA000LFXA060FXA060",
+    "obdStandard": "EOBD (Europe)"
+  },
+  "driveLog": {
+    "id": "drive-2026-11-27-block",
+    "title": "Block lap (OBD)",
+    "startedAt": "2026-11-27T18:36:55.322227Z",
+    "endedAt": "2026-11-27T18:40:10.317821Z",
+    "distanceKm": 0.665,
+    "durationMin": 3.3,
+    "maxSpeedKmh": 40,
+    "maxRpm": 2082,
+    "sourceFile": "scripts/captures/drive_20261127T183649Z.csv"
+  },
+  "scanTimeline": [
+    { "capturedAt": "2026-11-27T18:31:55.127Z", "kind": "Baseline PID scan", "artifact": "scan_20261127T183155Z.json" },
+    { "capturedAt": "2026-11-27T18:36:55.322Z", "kind": "Drive log · block lap", "artifact": "drive_20261127T183649Z.csv" },
+    { "capturedAt": "2026-11-27T18:46:20.507Z", "kind": "DTC + Mode 09", "artifact": "diag_20261127T184620Z.json" },
+    { "capturedAt": "2026-11-27T18:48:27.817Z", "kind": "Idle health + Mode 06", "artifact": "safe_scan_20261127T184827Z.json" },
+    { "capturedAt": "2026-11-27T18:56:14.264Z", "kind": "Merged decode (legacy)", "artifact": "decoded_master.json" },
+    { "capturedAt": "2026-11-27T21:55:00.000Z", "kind": "Audit decode v2", "artifact": "decoded_v2.json" }
+  ],
+  "mode01Snapshot": [
+    { "pid": "010C", "name": "RPM", "value": "706.5 rpm" },
+    { "pid": "0104", "name": "Load", "value": "23.1 %" },
+    { "pid": "0105", "name": "Coolant", "value": "86 °C" },
+    { "pid": "0106", "name": "STFT B1", "value": "+0.8 %" },
+    { "pid": "0107", "name": "LTFT B1", "value": "+3.1 %" },
+    { "pid": "0110", "name": "MAF", "value": "2.0 g/s" },
+    { "pid": "011C", "name": "OBD standard", "value": "EOBD" },
+    { "pid": "0142", "name": "ECU voltage", "value": "13.47 V" }
+  ],
+  "dataQualityNotes": [
+    "Fuel level PID 012F not advertised by this ECU.",
+    "Distance-since-clear PID 0131 differs across responses — module counter, not odometer.",
+    "Legacy captures lack ATH1; ECU identity unknown when two token streams disagree.",
+    "Mode 0A returned NO DATA — permanent DTCs unsupported or empty, not confirmed zero.",
+    "Drive sample interval ~7.8 s (5 PIDs serial); distance 0.665 km is speed-integrated estimate."
+  ]
+}

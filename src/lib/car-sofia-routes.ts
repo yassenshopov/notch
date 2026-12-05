@@ -52,7 +52,28 @@ export const CAR_SOFIA_HOME: [number, number] = [42.6758, 23.3189]
 
 export const CAR_SOFIA_MAP_CENTER: [number, number] = [42.672, 23.34]
 
+/** Prefer full GPS polyline over any OBD-dead-reckoned `route.path`. */
+export function tripMapPath(trip: CarTrip): [number, number][] {
+  if (trip.gpsPath && trip.gpsPath.length >= 2) return trip.gpsPath
+  if (trip.route?.path && trip.route.path.length >= 2) return trip.route.path
+  return []
+}
+
 export function routesForTrips(trips: CarTrip[]): CarRouteGeometry[] {
-  const ids = new Set(trips.map((t) => t.id))
-  return CAR_SOFIA_ROUTES.filter((r) => ids.has(r.tripId))
+  const routes: CarRouteGeometry[] = []
+  for (const trip of trips) {
+    const path = tripMapPath(trip)
+    if (path.length >= 2) {
+      routes.push({
+        tripId: trip.id,
+        from: path[0],
+        to: path[path.length - 1],
+        path,
+      })
+      continue
+    }
+    const mock = CAR_SOFIA_ROUTES.find((r) => r.tripId === trip.id)
+    if (mock) routes.push(mock)
+  }
+  return routes
 }

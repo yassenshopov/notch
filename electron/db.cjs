@@ -1,7 +1,4 @@
-const { neon, neonConfig, Pool } = require("@neondatabase/serverless")
-const ws = require("ws")
-
-neonConfig.webSocketConstructor = ws
+const { Pool } = require("pg")
 
 const MIGRATIONS = [
   {
@@ -132,19 +129,161 @@ const MIGRATIONS = [
         ON spotify_streams (source_type)`,
     ],
   },
+  {
+    version: 7,
+    statements: [
+      `CREATE TABLE IF NOT EXISTS car_vehicle_trips (
+        vehicle_id TEXT NOT NULL,
+        trip_id TEXT NOT NULL,
+        payload JSONB NOT NULL,
+        started_at TIMESTAMPTZ,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (vehicle_id, trip_id)
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_car_vehicle_trips_started
+        ON car_vehicle_trips (vehicle_id, started_at DESC)`,
+      `CREATE TABLE IF NOT EXISTS car_obd_sessions (
+        vehicle_id TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        payload JSONB NOT NULL,
+        captured_at TIMESTAMPTZ,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (vehicle_id, session_id)
+      )`,
+    ],
+  },
+  {
+    version: 8,
+    statements: [
+      `ALTER TABLE app_kv_snapshots
+        ADD COLUMN IF NOT EXISTS clerk_user_id TEXT NOT NULL DEFAULT ''`,
+      `ALTER TABLE app_kv_snapshots DROP CONSTRAINT IF EXISTS app_kv_snapshots_pkey`,
+      `ALTER TABLE app_kv_snapshots
+        ADD CONSTRAINT app_kv_snapshots_pkey
+        PRIMARY KEY (clerk_user_id, namespace, kind)`,
+    ],
+  },
+  {
+    version: 9,
+    statements: [
+      `ALTER TABLE car_vehicle_trips
+        ADD COLUMN IF NOT EXISTS clerk_user_id TEXT NOT NULL DEFAULT ''`,
+      `ALTER TABLE car_vehicle_trips DROP CONSTRAINT IF EXISTS car_vehicle_trips_pkey`,
+      `ALTER TABLE car_vehicle_trips
+        ADD CONSTRAINT car_vehicle_trips_pkey
+        PRIMARY KEY (clerk_user_id, vehicle_id, trip_id)`,
+    ],
+  },
 ]
 
 let sql = null
+let queryPool = null
 let initPromise = null
 let lastInitError = null
 let lastInitAt = null
 
+function attachPoolErrorHandler(p) {
+  p.on("error", (err) => {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error("[notch] database pool error:", message)
+  })
+}
+
+function poolSsl(connectionString) {
+  const cs = String(connectionString || "")
+  if (/sslmode=require/i.test(cs) || /supabase\.co/i.test(cs)) {
+    return { rejectUnauthorized: false }
+  }
+  return undefined
+}
+
+const DB_CONNECT_TIMEOUT_MS = 10_000
+
+function poolOptions(connectionString, max = 5) {
+  const opts = {
+    connectionString: String(connectionString || "").trim(),
+    max,
+    connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
+  }
+  const ssl = poolSsl(connectionString)
+  if (ssl) opts.ssl = ssl
+  return opts
+}
+
+async function connectWithTimeout(pool, label = "database") {
+  let timer
+  try {
+    return await Promise.race([
+      pool.connect(),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${label} connection timed out after ${DB_CONNECT_TIMEOUT_MS}ms`)),
+          DB_CONNECT_TIMEOUT_MS,
+        )
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+function createPool() {
+  const p = new Pool(poolOptions(directConnectionString(), 2))
+  attachPoolErrorHandler(p)
+  return p
+}
+
+function getQueryPool() {
+  if (!isConfigured()) return null
+  if (!queryPool) {
+    queryPool = new Pool(poolOptions(pooledConnectionString(), 6))
+    attachPoolErrorHandler(queryPool)
+  }
+  return queryPool
+}
+
+/** Tagged-template SQL over node-pg (Supabase, Neon, any Postgres). */
+function createSql(pool) {
+  return async function sql(strings, ...values) {
+    let text = ""
+    const params = []
+    for (let i = 0; i < strings.length; i++) {
+      text += strings[i]
+      if (i < values.length) {
+        params.push(values[i])
+        text += `$${params.length}`
+      }
+    }
+    const res = await pool.query(text, params)
+    return res.rows
+  }
+}
+
+async function withPgClient(fn) {
+  if (!isConfigured()) return null
+  const p = createPool()
+  let client
+  try {
+    client = await connectWithTimeout(p)
+    return await fn(client)
+  } finally {
+    if (client) client.release()
+    await p.end().catch(() => {})
+  }
+}
+
 function pooledConnectionString() {
-  return String(process.env.DATABASE_URL || "").trim()
+  return String(
+    process.env.DATABASE_URL || process.env.SUPABASE_DATABASE_URL || "",
+  ).trim()
 }
 
 function directConnectionString() {
-  const direct = String(process.env.DATABASE_URL_UNPOOLED || "").trim()
+  const direct = String(
+    process.env.DATABASE_URL_UNPOOLED ||
+      process.env.SUPABASE_DATABASE_URL_UNPOOLED ||
+      "",
+  ).trim()
   return direct || pooledConnectionString()
 }
 
@@ -155,14 +294,16 @@ function isConfigured() {
 function getSql() {
   if (!isConfigured()) return null
   if (!sql) {
-    sql = neon(pooledConnectionString())
+    const pool = getQueryPool()
+    if (!pool) return null
+    sql = createSql(pool)
   }
   return sql
 }
 
 async function migrateWithPool() {
-  const pool = new Pool({ connectionString: directConnectionString() })
-  const client = await pool.connect()
+  const migrationPool = createPool()
+  const client = await connectWithTimeout(migrationPool, "migration")
   try {
     let applied = []
     try {
@@ -173,20 +314,20 @@ async function migrateWithPool() {
     } catch {
       applied = []
     }
-  const appliedSet = new Set(applied.map((row) => Number(row.version)))
+    const appliedSet = new Set(applied.map((row) => Number(row.version)))
 
-  for (const migration of MIGRATIONS) {
-    if (appliedSet.has(migration.version)) continue
-    for (const statement of migration.statements) {
-      await client.query(statement)
+    for (const migration of MIGRATIONS) {
+      if (appliedSet.has(migration.version)) continue
+      for (const statement of migration.statements) {
+        await client.query(statement)
+      }
+      await client.query("INSERT INTO schema_migrations (version) VALUES ($1)", [
+        migration.version,
+      ])
     }
-    await client.query("INSERT INTO schema_migrations (version) VALUES ($1)", [
-      migration.version,
-    ])
-  }
   } finally {
     client.release()
-    await pool.end()
+    await migrationPool.end()
   }
 }
 
@@ -229,6 +370,9 @@ function status() {
     ready: Boolean(isConfigured() && initPromise && !lastInitError),
     lastError: lastInitError,
     lastInitAt,
+    provider: pooledConnectionString().includes("supabase.co")
+      ? "supabase"
+      : "postgres",
   }
 }
 
@@ -238,4 +382,5 @@ module.exports = {
   ensureReady,
   status,
   getSql,
+  withPgClient,
 }

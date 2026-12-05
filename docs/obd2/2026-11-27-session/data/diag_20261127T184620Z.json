@@ -1,0 +1,51 @@
+{
+  "capturedAt": "2026-11-27T18:46:20.507597+00:00",
+  "port": "COM4",
+  "adapter": "ATI\rELM327 v2.3\r\r>",
+  "storedDTCs": {
+    "mode": "03",
+    "codes": []
+  },
+  "pendingDTCs": {
+    "mode": "07",
+    "codes": []
+  },
+  "permanentDTCs": {
+    "mode": "0A",
+    "codes": [],
+    "unsupportedOrEmpty": true,
+    "rawSnippet": "0A\rNO DATA\r\r>"
+  },
+  "readiness": {
+    "milOn": false,
+    "dtcCountStoredInPid01": 0,
+    "monitorByteA_hex": "00",
+    "monitorByteB_hex": "04",
+    "continuousMonitors_readyBitSetInB": [
+      "O2 B1S1"
+    ],
+    "continuousMonitors_notReadyInB": [
+      "Cat",
+      "Heated cat",
+      "Evap system",
+      "Sec. air",
+      "A/C refrigerant",
+      "O2 heater B1S1",
+      "O2 B1S2"
+    ]
+  },
+  "vehicleInfo": {
+    "vin": "JMZGH19F701192872",
+    "calibrationId": "LF4LF4KEF010LKTA000LFXA060FXA060",
+    "calibrationVerificationNumber": "N_",
+    "ecuName": ""
+  },
+  "distances": {
+    "withMilOn_km": 0,
+    "sinceCodesCleared_km": 9806
+  },
+  "freezeFrame_0200": {
+    "rawSnippet": "0200\rNO DATA\r\r>",
+    "hasData": false
+  }
+}

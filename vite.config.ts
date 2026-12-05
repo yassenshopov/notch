@@ -24,6 +24,11 @@ function notchBuildMeta() {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), notchBuildMeta()],
+  resolve: {
+    alias: {
+      "@notch/vehicle": path.resolve("capacitor-plugins/notch-vehicle/src/index.ts"),
+    },
+  },
   base: "./",
   server: {
     host: "127.0.0.1",

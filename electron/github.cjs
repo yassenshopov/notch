@@ -12,7 +12,7 @@ const HEATMAP_TTL_MS = 45 * 60_000
 const HEATMAP_STALE_MS = 6 * 60 * 60_000
 const TODAY_TTL_MS = 10 * 60_000
 const TODAY_STALE_MS = 60 * 60_000
-/** Status bundle in Neon — beyond this, refetch from GitHub API. */
+/** Status bundle in Postgres — beyond this, refetch from GitHub API. */
 const STATUS_DB_STALE_MS = HEATMAP_STALE_MS
 
 let statusBackgroundRefresh = null

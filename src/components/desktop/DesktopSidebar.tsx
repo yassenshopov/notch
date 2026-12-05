@@ -10,6 +10,7 @@ import {
 import { panelLabel, type NotchPanel } from "../../lib/panel-routing"
 import { railSpringFromFeel, tapSpring } from "../../lib/island-motion"
 import { cn } from "../../lib/utils"
+import { ClerkAuthControls } from "../ClerkAuthControls"
 import { PanelNavIcon } from "../PanelNavIcon"
 
 type Props = {
@@ -46,14 +47,9 @@ export function DesktopSidebar({
       <div
         className={cn(
           "flex shrink-0 items-center border-b border-black/6 px-2 py-3 dark:border-white/8",
-          collapsed ? "justify-center" : "justify-between gap-2 px-3",
+          collapsed ? "justify-center" : "justify-end gap-2 px-3",
         )}
       >
-        {!collapsed ? (
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-black/35 dark:text-white/35">
-            Notch
-          </p>
-        ) : null}
         <button
           type="button"
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -134,6 +130,14 @@ export function DesktopSidebar({
           ))}
         </nav>
       </LayoutGroup>
+      <div
+        className={cn(
+          "shrink-0 border-t border-black/6 p-2 dark:border-white/8",
+          collapsed ? "flex justify-center" : "px-3 py-3",
+        )}
+      >
+        <ClerkAuthControls dark={dark} compact={collapsed} />
+      </div>
     </aside>
   )
 }

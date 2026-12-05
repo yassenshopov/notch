@@ -22,7 +22,11 @@ export function useStravaMapTiles(): StravaMapTileLayerProps {
     void fetchKey()
       .then((key) => {
         if (cancelled || !key?.trim()) return
-        setTiles(getStravaMapTileLayerProps(key.trim()))
+        const trimmed = key.trim()
+        if (window.notch?.mapTiles) {
+          window.notch.mapTiles.cartoApiKey = trimmed
+        }
+        setTiles(getStravaMapTileLayerProps(trimmed))
       })
       .catch(() => {
         /* CARTO URL without key — same as before */

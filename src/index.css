@@ -596,3 +596,39 @@ body {
 .pacman-chomp {
   animation: pacman-chomp 0.22s ease-in-out infinite;
 }
+
+.car-trip-playback-vehicle-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+.car-trip-playback-vehicle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+
+.car-trip-map-layer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid rgb(0 0 0 / 0.1);
+  background: rgb(255 255 255 / 0.94);
+  padding: 6px 10px;
+  color: rgb(0 0 0 / 0.72);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+.car-trip-map-layer-btn:hover {
+  background: #fff;
+}
+
+.dark .car-trip-map-layer-btn {
+  border-color: rgb(255 255 255 / 0.12);
+  background: rgb(26 26 26 / 0.94);
+  color: rgb(255 255 255 / 0.85);
+}

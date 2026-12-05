@@ -14,11 +14,15 @@ dist-ssr
 release
 *.local
 .env
+.neon
+coverage/
+capacitor-plugins/**/android/build/
 .DS_Store
 _car_import/
 public/models/mazda-6-wagon-raw.glb
 public/models/mazda-6-wagon-parts.glb
 scripts/*.pyc
+scripts/**/__pycache__/
 
 # Editor directories and files
 .vscode/*
@@ -30,4 +34,3 @@ scripts/*.pyc
 *.njsproj
 *.sln
 *.sw?
-.neon

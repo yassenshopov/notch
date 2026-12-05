@@ -3,6 +3,7 @@ import { ExternalLink, RefreshCw } from "lucide-react"
 import { openGitHubUrl, type GitHubStatus } from "../lib/github"
 import { cn } from "../lib/utils"
 import { GitHubContributionHeatmap } from "./GitHubContributionHeatmap"
+import { GitHubContributionHero } from "./GitHubContributionHero"
 import { usePanelLayout } from "../lib/panel-layout"
 import { GitHubTodayPanel } from "./GitHubTodayPanel"
 import { PanelHeaderActions } from "./PanelHeaderActions"
@@ -11,9 +12,9 @@ import { useGitHubInsights } from "../hooks/useGitHubInsights"
 import { useGitHubWeeklyRepoStack } from "../hooks/useGitHubWeeklyRepoStack"
 import { GitHubRepositoriesPanel } from "./GitHubRepositoriesPanel"
 import { GitHubRepoWeeklyStackChart } from "./GitHubRepoWeeklyStackChart"
-import { GitHubContributionStats } from "./GitHubContributionStats"
 import { GitHubContributionPeriodSelect } from "./GitHubContributionPeriodSelect"
 import {
+  listAllTimeHeroYearColumns,
   listHeroYearOptions,
   resolveHeroContributionView,
   type GitHubHeroPeriod,
@@ -72,6 +73,13 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
           )
         : null,
     [fullPage, status.connected, heroPeriod, insights.years, status.contributions, currentYear],
+  )
+  const allTimeYearColumns = useMemo(
+    () =>
+      heroPeriod === "all"
+        ? listAllTimeHeroYearColumns(insights.years, currentYear)
+        : undefined,
+    [heroPeriod, insights.years, currentYear],
   )
 
   if (fullPage && loading && status.configured && !status.login) {
@@ -224,12 +232,15 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
                 onChange={setHeroPeriod}
               />
             </div>
-            {heroView?.weeks.length ? (
-              <GitHubContributionHeatmap
-                weeks={heroView.weeks}
+            {heroView?.weeks.length || allTimeYearColumns?.length ? (
+              <GitHubContributionHero
+                weeks={heroView?.weeks ?? []}
+                total={heroView?.total ?? 0}
+                statsWindowDays={heroView?.statsWindowDays ?? Number.POSITIVE_INFINITY}
                 calendarYear={typeof heroPeriod === "number" ? heroPeriod : undefined}
-                variant={heroView.heatmapVariant}
-                weekLimit={heroView.weekLimit}
+                variant={heroView?.heatmapVariant ?? "year"}
+                weekLimit={heroView?.weekLimit}
+                yearColumns={allTimeYearColumns}
                 dayBreakdownSeed={
                   heroPeriod === currentYear || heroPeriod === "rolling"
                     ? status.todayBreakdown
@@ -242,17 +253,6 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
               <p className="text-[12px] text-red-400/90">
                 Couldn&apos;t load contributions ({insights.error}).
               </p>
-            ) : null}
-            {heroView?.weeks.length ? (
-              <div className="mt-8">
-                <GitHubContributionStats
-                  weeks={heroView.weeks}
-                  total12Months={heroView.total}
-                  reposCreated={insights.reposCreated}
-                  statsWindowDays={heroView.statsWindowDays}
-                  bare
-                />
-              </div>
             ) : null}
           </section>
         ) : null}

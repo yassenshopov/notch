@@ -2,6 +2,7 @@ const fs = require("fs")
 const path = require("path")
 const { app } = require("electron")
 const db = require("./db.cjs")
+const supabaseKv = require("./supabase-kv.cjs")
 
 function mirrorPath(namespace, kind) {
   const safe = `${namespace}--${kind}`.replace(/[^a-zA-Z0-9._-]+/g, "_")
@@ -37,6 +38,15 @@ function syncedAtNum(value) {
 }
 
 async function readWithMeta(namespace, kind = "default") {
+  if (supabaseKv.canUseSupabaseKv()) {
+    const row = await supabaseKv.readWithMeta(namespace, kind)
+    if (row?.payload != null) {
+      if (row.migrateLegacy) {
+        await write(namespace, kind, row.payload)
+      }
+      return { payload: row.payload, syncedAt: row.syncedAt }
+    }
+  }
   if (db.isConfigured() && (await db.ensureReady())) {
     const sql = db.getSql()
     if (sql) {
@@ -44,7 +54,7 @@ async function readWithMeta(namespace, kind = "default") {
         const rows = await sql`
           SELECT payload, synced_at
           FROM app_kv_snapshots
-          WHERE namespace = ${namespace} AND kind = ${kind}
+          WHERE clerk_user_id = '' AND namespace = ${namespace} AND kind = ${kind}
           LIMIT 1
         `
         const row = rows?.[0]
@@ -72,20 +82,26 @@ async function write(namespace, kind, payload) {
   const syncedAt = Date.now()
   writeMirror(namespace, kind, payload, syncedAt)
 
+  if (supabaseKv.canUseSupabaseKv()) {
+    await supabaseKv.write(namespace, kind, payload, syncedAt)
+    return
+  }
+
   if (!db.isConfigured() || !(await db.ensureReady())) return
   const sql = db.getSql()
   if (!sql) return
 
   try {
     await sql`
-      INSERT INTO app_kv_snapshots (namespace, kind, payload, synced_at)
+      INSERT INTO app_kv_snapshots (clerk_user_id, namespace, kind, payload, synced_at)
       VALUES (
+        '',
         ${namespace},
         ${kind},
         ${JSON.stringify(payload)}::jsonb,
         ${syncedAt}
       )
-      ON CONFLICT (namespace, kind) DO UPDATE SET
+      ON CONFLICT (clerk_user_id, namespace, kind) DO UPDATE SET
         payload = EXCLUDED.payload,
         synced_at = EXCLUDED.synced_at,
         updated_at = now()
@@ -101,13 +117,18 @@ async function remove(namespace, kind = "default") {
   } catch {
     // ignore
   }
+  if (supabaseKv.canUseSupabaseKv()) {
+    await supabaseKv.remove(namespace, kind)
+    return
+  }
+
   if (!db.isConfigured() || !(await db.ensureReady())) return
   const sql = db.getSql()
   if (!sql) return
   try {
     await sql`
       DELETE FROM app_kv_snapshots
-      WHERE namespace = ${namespace} AND kind = ${kind}
+      WHERE clerk_user_id = '' AND namespace = ${namespace} AND kind = ${kind}
     `
   } catch {
     // ignore

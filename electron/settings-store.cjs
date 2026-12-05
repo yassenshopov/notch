@@ -39,7 +39,7 @@ function writeSettings(partial) {
   const prev = readSettings()
   const next = deepMerge(prev, partial)
   fs.writeFileSync(settingsPath(), JSON.stringify(next, null, 2), "utf8")
-  void settingsPersistence.pushToNeon(next).catch(() => {})
+  void settingsPersistence.pushToDb(next).catch(() => {})
   return next
 }
 
@@ -49,7 +49,7 @@ function resetSettings() {
   } catch {
     // ignore
   }
-  void settingsPersistence.clearNeon().catch(() => {})
+  void settingsPersistence.clearDb().catch(() => {})
   return {}
 }
 

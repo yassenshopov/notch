@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState, type ReactNode } from "react"
+import { Suspense, lazy, useMemo, useState, type ReactNode } from "react"
 import {
   AlertTriangle,
   Bluetooth,
@@ -10,10 +10,9 @@ import {
   ScrollText,
   Wrench,
 } from "lucide-react"
+import { useCarData } from "../context/CarDataContext"
 import {
   CAR_CATALOG,
-  DEFAULT_CAR_ID,
-  getCarSnapshot,
   EMPTY,
   type CarDtc,
   type CarId,
@@ -25,13 +24,15 @@ import { CAR_MINI_VIEWER_REVISION } from "../lib/car-glb-model"
 import type { CarViewerModelId } from "../lib/car-model-loader"
 import { usePanelLayout } from "../lib/panel-layout"
 import { cn, formatShortDate } from "../lib/utils"
+import { CarDesktopTripsRefresh } from "./CarDesktopTripsRefresh"
+import { CarMobileDriveControls } from "./CarMobileDriveControls"
+import { CarObdTrendsPanel } from "./CarObdTrendsPanel"
+import { CarTripJourneyPanel } from "./CarTripJourneyPanel"
 import { SegmentedControl } from "./SegmentedControl"
 
 const CarModelViewer = lazy(() =>
   import("./CarModelViewer").then((m) => ({ default: m.CarModelViewer })),
 )
-
-const CarTripsMap = lazy(() => import("./CarTripsMap").then((m) => ({ default: m.CarTripsMap })))
 
 type CarTab = "overview" | "specs" | "travel" | "dtc"
 
@@ -137,15 +138,30 @@ function obdAdapterPill(status: ObdAdapterStatus) {
   }
 }
 
-function TripRow({ trip, compact }: { trip: CarTrip; compact?: boolean }) {
+function TripRow({
+  trip,
+  compact,
+  selected,
+  onSelect,
+}: {
+  trip: CarTrip
+  compact?: boolean
+  selected?: boolean
+  onSelect?: () => void
+}) {
   const active = trip.status === "active"
+  const Wrapper = onSelect ? "button" : "div"
   return (
-    <div
+    <Wrapper
+      type={onSelect ? "button" : undefined}
+      onClick={onSelect}
       className={cn(
-        "rounded-xl border px-3 py-2.5",
+        "w-full rounded-xl border px-3 py-2.5 text-left transition-colors",
         active
           ? "border-black/20 bg-black/[0.05] dark:border-white/25 dark:bg-white/[0.08]"
           : "border-black/[0.06] bg-black/[0.02] dark:border-white/8 dark:bg-white/[0.02]",
+        selected && "border-black/25 ring-1 ring-black/15 dark:border-white/30 dark:ring-white/20",
+        onSelect && "hover:bg-black/[0.04] dark:hover:bg-white/[0.05]",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -171,32 +187,7 @@ function TripRow({ trip, compact }: { trip: CarTrip; compact?: boolean }) {
           <span className="tabular-nums">{formatDuration(trip.durationMin)}</span>
         </div>
       ) : null}
-    </div>
-  )
-}
-
-function CarTripsMapBlock({
-  trips,
-  activeTripId,
-  height,
-}: {
-  trips: CarTrip[]
-  activeTripId?: string | null
-  height: number
-}) {
-  return (
-    <Suspense
-      fallback={
-        <div
-          className="flex items-center justify-center rounded-xl border border-black/[0.06] bg-black/[0.03] text-[12px] text-black/40 dark:border-white/8 dark:bg-white/[0.04] dark:text-white/40"
-          style={{ height }}
-        >
-          Loading map…
-        </div>
-      }
-    >
-      <CarTripsMap trips={trips} activeTripId={activeTripId} height={height} />
-    </Suspense>
+    </Wrapper>
   )
 }
 
@@ -559,20 +550,29 @@ function CarSpecsTab({ snapshot, desktop }: { snapshot: CarSnapshot; desktop: bo
 
 function CarTravelTab({ snapshot, desktop }: { snapshot: CarSnapshot; desktop: boolean }) {
   const { activeTrip, tripHistory, vehicle } = snapshot
-  const mapTrips = activeTrip ? [activeTrip, ...tripHistory] : tripHistory
-  const mapHeight = desktop ? 320 : 160
+  const mapHeight = desktop ? 300 : 180
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null)
+  const selectedTrip = useMemo(() => {
+    const all = activeTrip ? [activeTrip, ...tripHistory] : tripHistory
+    if (all.length === 0) return null
+    if (selectedTripId) return all.find((t) => t.id === selectedTripId) ?? all[0]
+    return all[0]
+  }, [activeTrip, tripHistory, selectedTripId])
 
   return (
     <div className="space-y-4">
       <CarTabTitle snapshot={snapshot} desktop={desktop} />
+      <CarDesktopTripsRefresh />
+      <CarMobileDriveControls />
       <div className={cn("space-y-4", desktop && "grid gap-4 xl:grid-cols-12")}>
       <div className={cn(desktop && "xl:col-span-7 space-y-4")}>
-        <CarSectionCard title="Sofia · GPS / journey map">
-          <CarTripsMapBlock trips={mapTrips} activeTripId={activeTrip?.id} height={mapHeight} />
-          <p className="mt-2 text-[11px] text-black/40 dark:text-white/40">
-            Trip traces and live position will show here when GPS or head-unit data is linked.
-          </p>
-        </CarSectionCard>
+        {selectedTrip ? (
+          <CarTripJourneyPanel trip={selectedTrip} mapHeight={mapHeight} desktop={desktop} />
+        ) : (
+          <CarSectionCard title="Journeys">
+            <p className="text-[13px] text-black/45 dark:text-white/45">{EMPTY}</p>
+          </CarSectionCard>
+        )}
       </div>
       <div className={cn("space-y-4", desktop && "xl:col-span-5")}>
         {activeTrip ? (
@@ -593,17 +593,25 @@ function CarTravelTab({ snapshot, desktop }: { snapshot: CarSnapshot; desktop: b
         <DrivingBreakdown snapshot={snapshot} />
 
         <CarSectionCard title="Journey history">
-          {tripHistory.length === 0 ? (
+          {tripHistory.length === 0 && !activeTrip ? (
             <p className="text-[13px] text-black/45 dark:text-white/45">{EMPTY}</p>
           ) : (
             <ul className="space-y-2">
-              {tripHistory.map((t) => (
+              {(activeTrip ? [activeTrip, ...tripHistory] : tripHistory).map((t) => (
                 <li key={t.id}>
-                  <TripRow trip={t} compact={!desktop} />
+                  <TripRow
+                    trip={t}
+                    compact={!desktop}
+                    selected={selectedTrip?.id === t.id}
+                    onSelect={() => setSelectedTripId(t.id)}
+                  />
                 </li>
               ))}
             </ul>
           )}
+          <p className="mt-2 text-[11px] text-black/40 dark:text-white/40">
+            Select a journey for its map, trends, and OBD sample table.
+          </p>
         </CarSectionCard>
       </div>
       </div>
@@ -612,8 +620,9 @@ function CarTravelTab({ snapshot, desktop }: { snapshot: CarSnapshot; desktop: b
 }
 
 function CarDtcTab({ snapshot, desktop }: { snapshot: CarSnapshot; desktop: boolean }) {
-  const { obd } = snapshot
+  const { obd, tripHistory } = snapshot
   const { adapter, dtcs, livePids } = obd
+  const lastDrive = tripHistory.find((t) => (t.telemetry?.length ?? 0) > 0)
 
   return (
     <div className="space-y-4">
@@ -661,8 +670,9 @@ function CarDtcTab({ snapshot, desktop }: { snapshot: CarSnapshot; desktop: bool
         <CarSectionCard title="Stored fault codes (DTC)">
           {dtcs.length === 0 ? (
             <p className="text-[13px] text-black/45 dark:text-white/45">
-              No codes yet. After pairing the iCar Pro, scans will list stored, pending, and permanent DTCs with
-              descriptions.
+              {adapter.status === "connected"
+                ? "No stored, pending, or permanent codes on the last scan."
+                : "No codes yet. Pair a dongle and run a scan to list stored, pending, and permanent DTCs."}
             </p>
           ) : (
             <ul className="space-y-2">
@@ -700,21 +710,85 @@ function CarDtcTab({ snapshot, desktop }: { snapshot: CarSnapshot; desktop: bool
             ))}
           </div>
         </CarSectionCard>
+
+        <CarObdTrendsPanel obd={obd} />
+
+        {lastDrive ? (
+          <CarSectionCard title="Last drive · time series">
+            <CarTripJourneyPanel
+              trip={lastDrive}
+              mapHeight={200}
+              desktop={desktop}
+              showMap={false}
+              showSampleTable
+            />
+          </CarSectionCard>
+        ) : null}
+
+        {obd.readiness ? (
+          <CarSectionCard title="Emissions readiness (last scan)">
+            <div className="space-y-3 text-[12px] leading-relaxed text-black/55 dark:text-white/55">
+              {obd.readiness.responderId !== undefined ? (
+                <p className="font-mono text-[10px] text-black/35 dark:text-white/35">
+                  ECU responder: {obd.readiness.responderId ?? "unknown (legacy capture)"}
+                  {obd.readiness.rawBytes
+                    ? ` · PID 0101 ${obd.readiness.rawBytes.A} ${obd.readiness.rawBytes.B} ${obd.readiness.rawBytes.C} ${obd.readiness.rawBytes.D}`
+                    : null}
+                </p>
+              ) : null}
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-black/40 dark:text-white/40">
+                  Complete since codes cleared (measured)
+                </p>
+                <p className="mt-1">
+                  {obd.readiness.sinceClearComplete.length
+                    ? obd.readiness.sinceClearComplete.join(" · ")
+                    : EMPTY}
+                </p>
+              </div>
+              {obd.readiness.continuousIncompleteSinceClear?.length ? (
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-black/40 dark:text-white/40">
+                    Continuous monitors incomplete
+                  </p>
+                  <p className="mt-1">{obd.readiness.continuousIncompleteSinceClear.join(" · ")}</p>
+                </div>
+              ) : null}
+              {obd.readiness.nonContinuousIncomplete?.length ? (
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-black/40 dark:text-white/40">
+                    Supported monitors not complete
+                  </p>
+                  <p className="mt-1">{obd.readiness.nonContinuousIncomplete.join(" · ")}</p>
+                </div>
+              ) : null}
+              {obd.readiness.nonContinuousUnsupported?.length ? (
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-black/40 dark:text-white/40">
+                    Not advertised on this ECU (not a fault)
+                  </p>
+                  <p className="mt-1">{obd.readiness.nonContinuousUnsupported.join(" · ")}</p>
+                </div>
+              ) : null}
+              {obd.readiness.note ? (
+                <p className="text-[11px] text-black/40 dark:text-white/40">{obd.readiness.note}</p>
+              ) : null}
+              {obd.sessionSource ? (
+                <p className="font-mono text-[10px] text-black/30 dark:text-white/30">{obd.sessionSource}</p>
+              ) : null}
+            </div>
+          </CarSectionCard>
+        ) : null}
       </div>
       </div>
     </div>
   )
 }
 
-type Props = {
-  initialCarId?: CarId
-}
-
-export function CarPanel({ initialCarId = DEFAULT_CAR_ID }: Props) {
+export function CarPanel() {
   const desktop = usePanelLayout() === "desktop"
   const [tab, setTab] = useState<CarTab>("overview")
-  const [carId, setCarId] = useState<CarId>(initialCarId)
-  const snapshot = getCarSnapshot(carId)
+  const { snapshot, carId, setCarId } = useCarData()
 
   return (
     <div className={cn(desktop ? "pb-8" : "flex h-full min-h-0 flex-col gap-3")}>

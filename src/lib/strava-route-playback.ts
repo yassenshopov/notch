@@ -44,6 +44,40 @@ function clampProgress(progress: number) {
   return progress
 }
 
+function initialBearingDegrees(a: StravaRoutePoint, b: StravaRoutePoint): number {
+  const lat1 = (a.lat * Math.PI) / 180
+  const lat2 = (b.lat * Math.PI) / 180
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180
+  const y = Math.sin(dLng) * Math.cos(lat2)
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng)
+  return (((Math.atan2(y, x) * 180) / Math.PI) + 360) % 360
+}
+
+/** Geographic heading along the route at `progress` (0° = north, clockwise). */
+export function routeBearingAtProgress(
+  geometry: StravaRoutePlaybackGeometry,
+  progress: number,
+): number {
+  const p = clampProgress(progress)
+  if (geometry.points.length < 2) return 0
+
+  if (p <= 0) {
+    return initialBearingDegrees(geometry.points[0], geometry.points[1])
+  }
+  if (p >= 1) {
+    const n = geometry.points.length
+    return initialBearingDegrees(geometry.points[n - 2], geometry.points[n - 1])
+  }
+
+  const here = routePointAtProgress(geometry, p)
+  const ahead = routePointAtProgress(geometry, Math.min(1, p + 0.0015))
+  if (haversineMeters(here, ahead) < 0.25) {
+    const behind = routePointAtProgress(geometry, Math.max(0, p - 0.0015))
+    return initialBearingDegrees(behind, here)
+  }
+  return initialBearingDegrees(here, ahead)
+}
+
 export function routePointAtProgress(
   geometry: StravaRoutePlaybackGeometry,
   progress: number,

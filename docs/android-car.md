@@ -1,0 +1,68 @@
+# Notch on Android — OBD + GPS drives
+
+## Prerequisites
+
+- Android Studio + SDK (API 33+ recommended)
+- Mazda OBD adapter paired in **system Bluetooth** (e.g. Android-Vlink)
+- Node 20+ in the Notch repo root
+
+## Build & run
+
+```bash
+npm install
+npm run build
+npx cap sync android
+npm run open:android
+```
+
+In Android Studio: run on a physical phone (Bluetooth OBD does not work on emulators).
+
+For local UI dev in a browser: open `http://127.0.0.1:5173/#/mobile/car` after `npm run dev:web`.
+
+## Permissions
+
+On first drive:
+
+- **Bluetooth** — connect to bonded ELM327 adapter
+- **Location** — GPS path for trip maps (foreground + while logging)
+- **Notifications** — foreground service while OBD session is active
+
+## Logging a drive
+
+1. Open **Car → Travel**.
+2. **Pair / connect** (uses bonded device whose name contains `Vlink`, or first bonded device).
+3. **Start drive** — native foreground service polls OBD ~2 Hz (RPM/speed; coolant/load/throttle ~5 s) and GPS in the service (~400 ms / 2 m path; each OBD row gets lat/lng).
+4. **End & save** — trip stored in Capacitor Preferences and queued for sync.
+
+New trips appear in journey history (merged with desktop session data for the Mazda 6).
+
+## Sync to Supabase (desktop + phone)
+
+1. Complete [Clerk + Supabase](./clerk-supabase.md) (Clerk provider on Supabase, env vars, **migration v9**, RLS in `docs/supabase-clerk-rls.sql`).
+2. **Sign in** — top-right **Sign in** in the app header, or **Car → Travel → Account**. Rebuild the APK if you do not see auth (needs `VITE_CLERK_PUBLISHABLE_KEY` in `.env` at build time).
+3. Use the same Clerk account on desktop Notch.
+4. After **End & save**, the app auto-uploads pending trips when signed in. Or tap **Retry upload**.
+5. On desktop: **Car → Travel → Refresh journeys** (or reopen the car page).
+
+Legacy LAN sync (`npm run car:sync-server` + PC URL) is deprecated — only use if you cannot use Supabase yet.
+
+Optional export for dev fixtures:
+
+```bash
+npm run sync:car-db
+```
+
+Writes `src/data/mobile-trips-db.json` from Postgres (`DATABASE_URL`).
+
+## Plugin
+
+Local Capacitor plugin: `capacitor-plugins/notch-vehicle` (`@notch/vehicle`).
+
+- Java: Bluetooth SPP, `transceive` for ELM commands, optional foreground `NotchDriveService`.
+- TypeScript: `src/lib/car-mobile-drive.ts` assembles trips (GPS + samples from native on Android).
+- Native drive loop in `NotchVehiclePlugin` + GPS in `NotchDriveService` — survives screen-off; JS only requests location permission on Android.
+
+## Notes (Mazda 6 GH)
+
+- Fuel level PID **012F** is often missing on this ECU; UI may show em dash.
+- Do not rely on PID **0131** for odometer on this adapter clone.

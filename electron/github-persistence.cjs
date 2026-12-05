@@ -4,7 +4,7 @@ const { app } = require("electron")
 const db = require("./db.cjs")
 
 function cachePath() {
-  return path.join(app.getPath("userData"), "github-neon-cache.json")
+  return path.join(app.getPath("userData"), "github-db-cache.json")
 }
 
 function readFileStore() {

@@ -18,6 +18,31 @@ export function listHeroYearOptions(years: GitHubContributionYear[], currentYear
   return [...merged].sort((a, b) => b - a)
 }
 
+export type HeroYearColumn = {
+  year: number
+  total: number
+  weeks: GitHubContributionWeek[]
+}
+
+/** Newest calendar year first (current year leftmost in all-time hero). */
+export function listAllTimeHeroYearColumns(
+  years: GitHubContributionYear[],
+  currentYear: number,
+): HeroYearColumn[] {
+  const byYear = new Map<number, GitHubContributionYear>()
+  for (const row of years) byYear.set(row.year, row)
+  if (!byYear.has(currentYear)) {
+    byYear.set(currentYear, { year: currentYear, total: 0, weeks: [] })
+  }
+  return [...byYear.values()]
+    .sort((a, b) => b.year - a.year)
+    .map((row) => ({
+      year: row.year,
+      total: row.total,
+      weeks: padContributionWeeksToCalendarYear(row.weeks, row.year),
+    }))
+}
+
 export function resolveHeroContributionView(
   period: GitHubHeroPeriod,
   years: GitHubContributionYear[],
@@ -37,12 +62,12 @@ export function resolveHeroContributionView(
   }
 
   if (period === "all") {
-    if (!years.length) return null
-    const sorted = [...years].sort((a, b) => a.year - b.year)
+    const columns = listAllTimeHeroYearColumns(years, currentYear)
+    if (!columns.length) return null
     return {
-      weeks: sorted.flatMap((y) => y.weeks),
-      total: sorted.reduce((sum, y) => sum + y.total, 0),
-      heatmapVariant: "desktop",
+      weeks: columns.flatMap((y) => y.weeks),
+      total: columns.reduce((sum, y) => sum + y.total, 0),
+      heatmapVariant: "year",
       weekLimit: Number.POSITIVE_INFINITY,
       periodLabel: "all time",
       statsWindowDays: Number.POSITIVE_INFINITY,

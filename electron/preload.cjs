@@ -64,6 +64,11 @@ contextBridge.exposeInMainWorld("notch", {
     set: (partial) => ipcRenderer.invoke("settings:set", partial),
     reset: () => ipcRenderer.invoke("settings:reset"),
   },
+  clerk: {
+    setSession: (payload) => ipcRenderer.invoke("clerk:set-session", payload),
+    clearSession: () => ipcRenderer.invoke("clerk:clear-session"),
+    status: () => ipcRenderer.invoke("clerk:status"),
+  },
   cursor: {
     status: (options) => ipcRenderer.invoke("cursor:status", options),
     analytics: (options) => ipcRenderer.invoke("cursor:analytics", options),
@@ -226,6 +231,9 @@ contextBridge.exposeInMainWorld("notch", {
   },
   mapTiles: {
     fetchCartoApiKey: () => ipcRenderer.invoke("notch:carto-api-key"),
+  },
+  car: {
+    listTrips: (vehicleId) => ipcRenderer.invoke("car:vehicle-trips", vehicleId),
   },
   keyboardLayout: {
     getCurrent: () => ipcRenderer.invoke("keyboard-layout:current"),

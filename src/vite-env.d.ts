@@ -2,6 +2,23 @@
 
 interface ImportMetaEnv {
   readonly VITE_CARTO_API_KEY?: string
+  readonly VITE_CLERK_PUBLISHABLE_KEY: string
+  readonly VITE_SUPABASE_URL?: string
+  readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string
+}
+
+interface NotchClerkBridge {
+  setSession: (payload: { userId: string; token: string }) => Promise<{
+    ok: boolean
+    supabaseKv?: boolean
+  }>
+  clearSession: () => Promise<{ ok: boolean }>
+  status: () => Promise<{
+    active: boolean
+    userId: string | null
+    supabaseConfigured: boolean
+    supabaseKv: boolean
+  }>
 }
 
 interface ImportMeta {
@@ -180,6 +197,7 @@ interface NotchBridge {
     set: (partial: Record<string, unknown>) => Promise<Record<string, unknown>>
     reset: () => Promise<Record<string, unknown>>
   }
+  clerk?: NotchClerkBridge
   markets: {
     snapshot: (watchlist?: import("./config/settings").MarketWatchItem[]) => Promise<MarketsSnapshot>
     chart: (
@@ -309,6 +327,13 @@ interface NotchBridge {
       layout: import("./lib/keyboard-layout").KeyboardLayoutSnapshot | null
     }>
     onChange: (cb: (layout: import("./lib/keyboard-layout").KeyboardLayoutSnapshot) => void) => () => void
+  }
+  car: {
+    listTrips: (vehicleId?: string) => Promise<{
+      ok: boolean
+      trips: import("./lib/car-mock").CarTrip[]
+      error?: string
+    }>
   }
   wallpaper: {
     pickOutputFolder: () => Promise<

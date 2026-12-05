@@ -33,7 +33,7 @@ try {
     -Trigger @($logon, $daily) `
     -Settings $settings `
     -User $env:USERNAME `
-    -Description "Sync Spotify recently played into Neon (notch spotify_streams)" `
+    -Description "Sync Spotify recently played into Postgres (notch spotify_streams)" `
     -Force | Out-Null
 } catch {
   Write-Error "Failed to register $taskName : $_"

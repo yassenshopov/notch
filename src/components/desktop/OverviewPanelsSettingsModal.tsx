@@ -85,7 +85,7 @@ export function OverviewPanelsSettingsModal({ open, onClose }: Props) {
                     Overview panels
                   </h2>
                   <p className="mt-0.5 text-[11px] leading-snug text-black/45 dark:text-white/45">
-                    Choose what appears on Today. Saved to your settings (synced when Neon is
+                    Choose what appears on Today. Saved to your settings (synced when the database is
                     configured).
                   </p>
                 </div>

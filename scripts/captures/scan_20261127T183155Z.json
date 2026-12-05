@@ -1,0 +1,134 @@
+{
+  "capturedAt": "2026-11-27T18:31:55.127235+00:00",
+  "port": "COM4",
+  "adapter": "ATI\rELM327 v2.3\r\r>",
+  "protocol": 6,
+  "vin": "JMZ",
+  "milOn": false,
+  "dtcs": [],
+  "supportedPidCount": 22,
+  "readings": [
+    {
+      "pid": "0101",
+      "label": "MIL / DTC status",
+      "value": "raw A=0 B=7",
+      "unit": ""
+    },
+    {
+      "pid": "0104",
+      "label": "Engine load",
+      "value": 23.1,
+      "unit": "%"
+    },
+    {
+      "pid": "0105",
+      "label": "Coolant temp",
+      "value": 95,
+      "unit": "\u00b0C"
+    },
+    {
+      "pid": "010C",
+      "label": "Engine RPM",
+      "value": 705.8,
+      "unit": "rpm"
+    },
+    {
+      "pid": "010D",
+      "label": "Vehicle speed",
+      "value": 0,
+      "unit": "km/h"
+    },
+    {
+      "pid": "010E",
+      "label": "Timing advance",
+      "value": 7.5,
+      "unit": "\u00b0"
+    },
+    {
+      "pid": "010F",
+      "label": "Intake air temp",
+      "value": 45,
+      "unit": "\u00b0C"
+    },
+    {
+      "pid": "0111",
+      "label": "Throttle position",
+      "value": 13.3,
+      "unit": "%"
+    },
+    {
+      "pid": "011F",
+      "label": "Run time since start",
+      "value": 1355,
+      "unit": "s"
+    },
+    {
+      "pid": "0121",
+      "label": "Distance w/ MIL",
+      "value": 0,
+      "unit": "km"
+    },
+    {
+      "pid": "0131",
+      "label": "Distance since clear",
+      "value": 9806,
+      "unit": "km"
+    },
+    {
+      "pid": "0142",
+      "label": "Control module voltage",
+      "value": 13.49,
+      "unit": "V"
+    },
+    {
+      "pid": "0121",
+      "label": "Distance w/ MIL",
+      "value": 0,
+      "unit": "km"
+    },
+    {
+      "pid": "0131",
+      "label": "Distance since clear",
+      "value": 9806,
+      "unit": "km"
+    }
+  ],
+  "notchDefaults": {
+    "0104": {
+      "pid": "0104",
+      "label": "Engine load",
+      "value": 23.1,
+      "unit": "%"
+    },
+    "0105": {
+      "pid": "0105",
+      "label": "Coolant temp",
+      "value": 95,
+      "unit": "\u00b0C"
+    },
+    "010C": {
+      "pid": "010C",
+      "label": "Engine RPM",
+      "value": 705.8,
+      "unit": "rpm"
+    },
+    "010D": {
+      "pid": "010D",
+      "label": "Vehicle speed",
+      "value": 0,
+      "unit": "km/h"
+    },
+    "0111": {
+      "pid": "0111",
+      "label": "Throttle position",
+      "value": 13.3,
+      "unit": "%"
+    },
+    "0142": {
+      "pid": "0142",
+      "label": "Control module voltage",
+      "value": 13.49,
+      "unit": "V"
+    }
+  }
+}

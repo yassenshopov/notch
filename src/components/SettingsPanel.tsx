@@ -11,12 +11,14 @@ import {
   wallpaperOutputDirLabel,
   type YearWallpaperShape,
 } from "../lib/year-wallpaper"
+import { useTheme } from "../hooks/useTheme"
 import { usePanelLayout } from "../lib/panel-layout"
 import { cn } from "../lib/utils"
 import { BentoGrid, BentoTile, bentoPad, type BentoCol } from "./desktop/DesktopBento"
 import { PanelPageHeader } from "./desktop/PanelPageHeader"
 import { SegmentedControl } from "./SegmentedControl"
 import { YearWallpaperPreview } from "./YearWallpaperPreview"
+import { ClerkAuthControls } from "./ClerkAuthControls"
 
 type Props = {
   spotifyConnected: boolean
@@ -55,6 +57,7 @@ export function SettingsPanel({
 }: Props) {
   const s = useSettings()
   const desktop = usePanelLayout() === "desktop"
+  const dark = useTheme()
   const year = new Date().getFullYear()
   const wallpaper = mergeYearWallpaper(s.yearWallpaper)
   const [wallpaperBusy, setWallpaperBusy] = useState(false)
@@ -576,6 +579,20 @@ export function SettingsPanel({
                   })
                 }
               />
+            </div>
+          </Section>
+        </SettingsTile>
+
+        <SettingsGroupLabel title="Account" />
+
+        <SettingsTile col={6}>
+          <Section title="Clerk">
+            <p className="text-[12px] text-black/45 dark:text-white/45">
+              Sign in to sync settings through Supabase with your Clerk session. Finish dashboard
+              setup in <span className="font-medium">docs/clerk-supabase.md</span>.
+            </p>
+            <div className="mt-3">
+              <ClerkAuthControls dark={dark} />
             </div>
           </Section>
         </SettingsTile>

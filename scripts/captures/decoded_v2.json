@@ -1,0 +1,266 @@
+{
+  "schema": "notch.obd.decode.v2",
+  "decoderVersion": "0.3.0",
+  "generatedAt": "2026-11-27T19:52:17.358524Z",
+  "vehicle": {
+    "vin": "JMZGH19F701192872",
+    "calibrationId": "LF4LF4KEF010LKTA000LFXA060FXA060",
+    "cvn_raw": "N_",
+    "ecuName": null
+  },
+  "adapter": {
+    "name": "Android-Vlink",
+    "firmware": "ELM327 v2.3 (clone)",
+    "port": "COM4",
+    "baud": 38400,
+    "obdProtocol": "ISO 15765-4 CAN (11-bit, 500 kbaud)"
+  },
+  "dtcSummary": {
+    "milOn": false,
+    "stored": [],
+    "pending": [],
+    "permanent": {
+      "status": "unsupported_or_empty",
+      "codes": [],
+      "rawSnippet": "0A\rNO DATA\r\r>"
+    },
+    "freezeFrameAvailable": false
+  },
+  "readiness": {
+    "perEcu": [
+      {
+        "pid": "0101",
+        "responderId": null,
+        "rawPreserved": "41 01 00 07 61 00",
+        "readiness": {
+          "status": "ok",
+          "milOn": false,
+          "storedDtcCount": 0,
+          "compressionIgnition": false,
+          "ignitionType": "Spark (gasoline)",
+          "rawBytes": {
+            "A": "00",
+            "B": "07",
+            "C": "61",
+            "D": "00"
+          },
+          "continuousCompleteSinceClear": [
+            "Misfire",
+            "Fuel system",
+            "Comprehensive component"
+          ],
+          "continuousIncompleteSinceClear": [],
+          "nonContinuousSupported": [
+            "Catalyst",
+            "O2 sensor",
+            "O2 sensor heater"
+          ],
+          "nonContinuousIncomplete": [],
+          "nonContinuousUnsupported": [
+            "Heated catalyst",
+            "Evaporative system",
+            "Secondary air",
+            "A/C refrigerant",
+            "EGR and/or VVT"
+          ],
+          "decoderVersion": "0.3.0"
+        }
+      },
+      {
+        "pid": "0101",
+        "responderId": null,
+        "rawPreserved": "41 01 00 07 61 00",
+        "readiness": {
+          "status": "ok",
+          "milOn": false,
+          "storedDtcCount": 0,
+          "compressionIgnition": false,
+          "ignitionType": "Spark (gasoline)",
+          "rawBytes": {
+            "A": "00",
+            "B": "04",
+            "C": "00",
+            "D": "00"
+          },
+          "continuousCompleteSinceClear": [],
+          "continuousIncompleteSinceClear": [
+            "Misfire",
+            "Fuel system",
+            "Comprehensive component"
+          ],
+          "nonContinuousSupported": [
+            "Heated catalyst"
+          ],
+          "nonContinuousIncomplete": [],
+          "nonContinuousUnsupported": [
+            "Catalyst",
+            "Evaporative system",
+            "Secondary air",
+            "A/C refrigerant",
+            "O2 sensor",
+            "O2 sensor heater",
+            "EGR and/or VVT"
+          ],
+          "decoderVersion": "0.3.0"
+        }
+      },
+      {
+        "pid": "0141",
+        "responderId": null,
+        "rawPreserved": "41 41 41 00 07 61",
+        "status": "malformed",
+        "note": "Preserved ELM duplicate 41 headers \u2014 payload not shifted to fit a decode."
+      },
+      {
+        "pid": "0141",
+        "responderId": null,
+        "rawPreserved": "41 41 41 00 07 61",
+        "status": "malformed",
+        "note": "Preserved ELM duplicate 41 headers \u2014 payload not shifted to fit a decode."
+      },
+      {
+        "pid": "0141",
+        "responderId": null,
+        "rawPreserved": "41 41 41 00 07 61",
+        "status": "malformed",
+        "note": "Preserved ELM duplicate 41 headers \u2014 payload not shifted to fit a decode."
+      }
+    ],
+    "note": "Responder identity unknown in legacy captures without ATH1."
+  },
+  "supportedPidBitmaps": {
+    "0120": [
+      {
+        "responderId": null,
+        "maskHex": "80018001",
+        "pids": [
+          "21",
+          "30",
+          "31",
+          "40"
+        ],
+        "rawLine": "41 20 80 01 80 01"
+      },
+      {
+        "responderId": null,
+        "maskHex": "80159011",
+        "pids": [
+          "21",
+          "2C",
+          "2E",
+          "30",
+          "31",
+          "34",
+          "3C",
+          "40"
+        ],
+        "rawLine": "41 20 80 15 90 11"
+      }
+    ],
+    "0140": [
+      {
+        "responderId": null,
+        "maskHex": "FAD00000",
+        "pids": [
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "47",
+          "49",
+          "4A",
+          "4C"
+        ],
+        "rawLine": "41 40 FA D0 00 00"
+      },
+      {
+        "responderId": null,
+        "maskHex": "C0800000",
+        "pids": [
+          "41",
+          "42",
+          "49"
+        ],
+        "rawLine": "41 40 C0 80 00 00"
+      }
+    ]
+  },
+  "mode06": [
+    {
+      "interpretation": "supported_test_bitmap",
+      "tid": "0x00",
+      "bitmapHex": "80 00 00 01",
+      "status": "ok",
+      "passFail": null,
+      "sourceResponse": "0600 46 00 80 00 00 01 >"
+    },
+    {
+      "interpretation": "monitor_test_values",
+      "tid": "0x01",
+      "testValue": 33824,
+      "minLimit": 5,
+      "maxLimit": 0,
+      "status": "incomplete",
+      "passFail": null,
+      "sourceResponse": "0601 00A 0: 46 01 84 20 00 05 1: 00 00 01 00 00 00 00 >"
+    }
+  ],
+  "driveAnalysis": {
+    "samples": 26,
+    "duration_s": 195.0,
+    "meanSampleInterval_s": 7.8,
+    "minSampleInterval_s": 7.78,
+    "maxSampleInterval_s": 7.83,
+    "effectiveHz_fullSample": 0.133,
+    "note": "Each row polls 5 PIDs serially; effective rate is wall-clock between rows, not per-PID target.",
+    "movingTime_s": 140.4,
+    "maxSpeed_kmh": 40.0,
+    "maxRpm": 2082.0,
+    "avgSpeedWhenMoving_kmh": 17.7,
+    "estimatedDistance_km": 0.665,
+    "distanceMethod": "trapezoidal speed integration (estimated, not GPS-verified)",
+    "coolantStart_C": 95.0,
+    "coolantMin_C": 80.0,
+    "coolantEnd_C": 86.0
+  },
+  "distanceSinceClear_km_by_responder": [
+    {
+      "responderId": null,
+      "km": 11325,
+      "rawLine": "41 31 2C 3D"
+    }
+  ],
+  "fuelEstimateIdle": {
+    "status": "estimated",
+    "lph": 0.657,
+    "assumptions": {
+      "maf_g_s": 2.0,
+      "afr": 14.7,
+      "fuel_density_g_per_L": 745
+    }
+  },
+  "notchLivePidSupport": {
+    "010C_rpm": true,
+    "010D_speed": true,
+    "0105_coolant": true,
+    "0104_load": true,
+    "0111_throttle": true,
+    "012F_fuelLevel": false,
+    "0142_voltage": true
+  },
+  "sourceFiles": [
+    "scan_20261127T183155Z.json",
+    "drive_20261127T183649Z.csv",
+    "diag_20261127T184620Z.json",
+    "safe_scan_20261127T184827Z.json"
+  ],
+  "dataQualityNotes": [
+    "Legacy captures lack ATH1 CAN headers \u2014 responder IDs unknown; conflicting token streams preserved.",
+    "PID 0131 differed across responses (e.g. 9806 vs 11325 km) \u2014 treat as per-module counter, not odometer.",
+    "PID 0130 returned 0xFF \u2014 may be saturated or N/A; not automatically labeled unavailable.",
+    "Mode 06 TID 0x00 interpreted as supported-test bitmap, not O\u2082 threshold failure.",
+    "Drive distance is trapezoidal estimate from speed; GPS not recorded on 27 Nov lap."
+  ],
+  "legacyDecodedMaster": "decoded_master.json"
+}

@@ -16,6 +16,8 @@ import { StravaLeafletResize } from "./StravaLeafletResize"
 type Props = {
   trips: CarTrip[]
   activeTripId?: string | null
+  /** When set, only render this trip's route (per-journey view). */
+  onlyTripId?: string | null
   className?: string
   height?: number
 }
@@ -36,10 +38,14 @@ function FitSofiaBounds({ positions }: { positions: LatLngExpression[] }) {
   return null
 }
 
-export function CarTripsMap({ trips, activeTripId, className, height = 280 }: Props) {
+export function CarTripsMap({ trips, activeTripId, onlyTripId, className, height = 280 }: Props) {
   const mapTile = useStravaMapTiles()
   const interaction = stravaLeafletInteraction(false)
-  const routes = useMemo(() => routesForTrips(trips), [trips])
+  const tripList = useMemo(
+    () => (onlyTripId ? trips.filter((t) => t.id === onlyTripId) : trips),
+    [trips, onlyTripId],
+  )
+  const routes = useMemo(() => routesForTrips(tripList), [tripList])
 
   const allPositions = useMemo(() => {
     const pts: LatLngExpression[] = [CAR_SOFIA_HOME]

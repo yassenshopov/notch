@@ -15,7 +15,7 @@ const piDisplay = require("../pi-display.cjs")
 const strava = require("../strava.cjs")
 const mediaSession = require("../media-session.cjs")
 const calendar = require("../calendar.cjs")
-const neonFunctions = require("../neon-functions.cjs")
+const carPersistence = require("../car-persistence.cjs")
 const { openExternalHttpUrl } = require("./open-external-url.cjs")
 const { parseAgentRequest } = require("../agent-request-guard.cjs")
 
@@ -28,9 +28,37 @@ const { parseAgentRequest } = require("../agent-request-guard.cjs")
  *   getWallpaperDailyScheduler: () => { runNow?: () => void } | null
  * }} deps
  */
+const clerkSession = require("../clerk-session.cjs")
+const supabaseKv = require("../supabase-kv.cjs")
+const settingsPersistence = require("../settings-persistence.cjs")
+
 function registerServicesIpc(ipcMain, deps) {
   const { settingsStore, syncLaunchAtLogin, resolveLaunchAtLogin, getWallpaperDailyScheduler } =
     deps
+
+  ipcMain.handle("clerk:set-session", async (_event, payload) => {
+    if (!payload || typeof payload !== "object") return { ok: false }
+    const ok = clerkSession.setSession(payload)
+    if (ok && supabaseKv.canUseSupabaseKv()) {
+      await settingsPersistence.pullFromDbIfNewer().catch(() => false)
+    }
+    return { ok, supabaseKv: supabaseKv.canUseSupabaseKv() }
+  })
+
+  ipcMain.handle("clerk:clear-session", () => {
+    clerkSession.clearSession()
+    return { ok: true }
+  })
+
+  ipcMain.handle("clerk:status", () => {
+    const session = clerkSession.getSession()
+    return {
+      active: clerkSession.isActive(),
+      userId: session.userId,
+      supabaseConfigured: supabaseKv.isConfigured(),
+      supabaseKv: supabaseKv.canUseSupabaseKv(),
+    }
+  })
 
   ipcMain.handle("spotify:status", async () => {
     try {
@@ -727,8 +755,35 @@ function registerServicesIpc(ipcMain, deps) {
 
   ipcMain.handle("db:status", () => db.status())
 
-  ipcMain.handle("neon:functions:status", () => neonFunctions.status())
-  ipcMain.handle("neon:hello", () => neonFunctions.fetchHello())
+  ipcMain.handle("car:vehicle-trips", async (_event, vehicleId) => {
+    try {
+      const vid = String(vehicleId || "mazda6")
+      const supabaseCar = require("../supabase-car.cjs")
+      if (supabaseCar.canUse()) {
+        const trips = await supabaseCar.listVehicleTrips(vid, { limit: 100 })
+        if (trips) return { ok: true, trips }
+      }
+
+      await db.init()
+      if (!db.isConfigured()) {
+        return { ok: false, trips: [], error: "database_not_configured" }
+      }
+      const clerkSession = require("../clerk-session.cjs")
+      const clerkUserId = clerkSession.isActive() ? clerkSession.getSession().userId || "" : ""
+      const rows = await carPersistence.listVehicleTrips(vid, {
+        limit: 100,
+        clerkUserId,
+      })
+      const trips = rows.map((r) => r.payload).filter(Boolean)
+      return { ok: true, trips }
+    } catch (err) {
+      return {
+        ok: false,
+        trips: [],
+        error: err instanceof Error ? err.message : String(err),
+      }
+    }
+  })
 }
 
 module.exports = { registerServicesIpc }

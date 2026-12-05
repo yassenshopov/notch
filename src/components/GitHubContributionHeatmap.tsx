@@ -8,6 +8,7 @@ import type {
   GitHubTodayBreakdown,
 } from "../lib/github"
 import { padContributionWeeksToCalendarYear } from "../lib/contribution-calendar-year"
+import { buildIsoWeekColumns } from "../lib/github-contribution-columns"
 import { isSpotifyListeningDay } from "../lib/spotify-listening"
 import {
   dayBreakdownMatchesCalendar,
@@ -49,54 +50,11 @@ type Props = {
   selectedDayDate?: string | null
   /** Force palette (e.g. Cursor usage = monochrome). Hides GitHub palette settings when set. */
   heatmapPalette?: GitHubHeatmapPaletteId
+  /** Sync hover with linked skyline (hero layout). */
+  onHoverDayChange?: (date: string | null) => void
 }
 
 const dayBreakdownCache = new Map<string, GitHubTodayBreakdown>()
-
-const PAD: GitHubContributionDay = { date: "", count: 0 }
-
-/** Mon = 0 (top) … Sun = 6 (bottom), matching github.com with Monday-first rows. */
-function mondayFirstRowIndex(date: string) {
-  const weekday = new Date(`${date}T12:00:00`).getDay()
-  return weekday === 0 ? 6 : weekday - 1
-}
-
-/** ISO week column key (Monday of that calendar week). */
-function mondayWeekKey(date: string) {
-  const d = new Date(`${date}T12:00:00`)
-  const weekday = d.getDay()
-  const toMonday = weekday === 0 ? -6 : 1 - weekday
-  d.setDate(d.getDate() + toMonday)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, "0")
-  const day = String(d.getDate()).padStart(2, "0")
-  return `${y}-${m}-${day}`
-}
-
-/** Group days into Mon→Sun columns like GitHub’s profile graph (not raw Sun-start API weeks). */
-function buildIsoWeekColumns(weeks: GitHubContributionWeek[], weekCount: number) {
-  const columnMap = new Map<string, GitHubContributionDay[]>()
-
-  for (const week of weeks) {
-    for (const day of week) {
-      if (!day?.date) continue
-      const key = mondayWeekKey(day.date)
-      let column = columnMap.get(key)
-      if (!column) {
-        column = Array.from({ length: 7 }, () => PAD)
-        columnMap.set(key, column)
-      }
-      column[mondayFirstRowIndex(day.date)] = day
-    }
-  }
-
-  const sorted = [...columnMap.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, column]) => column)
-
-  if (!Number.isFinite(weekCount) || weekCount >= sorted.length) return sorted
-  return sorted.slice(-weekCount)
-}
 
 function formatDayHeading(date: string) {
   const d = new Date(`${date}T12:00:00`)
@@ -339,6 +297,7 @@ export function GitHubContributionHeatmap({
   onDayClick,
   selectedDayDate,
   heatmapPalette: heatmapPaletteOverride,
+  onHoverDayChange,
 }: Props) {
   const defaultWeekCount =
     variant === "mini" ? 12 : variant === "desktop" || variant === "year" ? 53 : 26
@@ -432,15 +391,24 @@ export function GitHubContributionHeatmap({
     return () => ro.disconnect()
   }, [desktopFit, columns.length])
 
-  const showTip = useCallback((day: GitHubContributionDay, el: HTMLElement) => {
-    if (!day.date) return
-    const cellBox = el.getBoundingClientRect()
-    setHover({
-      day,
-      anchorX: cellBox.left + cellBox.width / 2,
-      anchorY: cellBox.bottom,
-    })
-  }, [])
+  const showTip = useCallback(
+    (day: GitHubContributionDay, el: HTMLElement) => {
+      if (!day.date) return
+      const cellBox = el.getBoundingClientRect()
+      setHover({
+        day,
+        anchorX: cellBox.left + cellBox.width / 2,
+        anchorY: cellBox.bottom,
+      })
+      onHoverDayChange?.(day.date)
+    },
+    [onHoverDayChange],
+  )
+
+  const clearHover = useCallback(() => {
+    setHover(null)
+    onHoverDayChange?.(null)
+  }, [onHoverDayChange])
 
   if (!columns.length) return null
 
@@ -503,7 +471,8 @@ export function GitHubContributionHeatmap({
                   : {}),
               }}
               className={cn(
-                "box-border shrink-0 rounded-[2px] transition-[box-shadow,transform]",
+                "box-border shrink-0 rounded-[2px] transition-[box-shadow,transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+                onHoverDayChange && !isPad && active && "scale-[1.15] z-10",
                 isPad && "bg-transparent",
                 coverGrid && !isPad && !coverUrl && day.count > 0 &&
                   "bg-[#1db954]/35 dark:bg-[#1db954]/30",
@@ -556,7 +525,7 @@ export function GitHubContributionHeatmap({
       <div
         ref={rootRef}
         className={cn("w-full min-w-0", className)}
-        onMouseLeave={() => setHover(null)}
+        onMouseLeave={clearHover}
         onClick={(e) => e.stopPropagation()}
       >
         {tip && typeof document !== "undefined" && hover
@@ -648,7 +617,7 @@ export function GitHubContributionHeatmap({
           : "inline-block max-w-full overflow-x-auto",
         className,
       )}
-      onMouseLeave={() => setHover(null)}
+      onMouseLeave={clearHover}
       onClick={(e) => e.stopPropagation()}
     >
       {tip && typeof document !== "undefined" && hover
