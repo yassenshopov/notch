@@ -1,3 +1,4 @@
+import { readCartoApiKey } from "./carto-api-key-cache"
 import type { StravaMapTileLayerProps } from "./strava-map-tiles"
 import { getStravaMapTileLayerProps, parseCartoApiKeyFromTileUrl } from "./strava-map-tiles"
 
@@ -21,16 +22,8 @@ const CARTO = "https://{s}.basemaps.cartocdn.com"
 const ESRI_IMAGERY =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
 
-function cartoApiKey(): string {
-  const fromVite = import.meta.env.VITE_CARTO_API_KEY?.trim()
-  if (fromVite) return fromVite
-  const fromBridge = window.notch?.mapTiles?.cartoApiKey?.trim()
-  if (fromBridge) return fromBridge
-  return ""
-}
-
 function withCartoKey(url: string, apiKey?: string): string {
-  const key = (apiKey ?? cartoApiKey()).trim()
+  const key = (apiKey ?? readCartoApiKey()).trim()
   return key ? `${url}?key=${encodeURIComponent(key)}` : url
 }
 
@@ -45,7 +38,7 @@ export function getCarMapBasemapTiles(
         subdomains: "abcd",
       }
     case "voyager": {
-      const key = (apiKeyOverride ?? cartoApiKey()).trim()
+      const key = (apiKeyOverride ?? readCartoApiKey()).trim()
       // voyager_nolabels 404s without ?key=; legacy rastertiles works keyless (lower LOD).
       const tilePath = key
         ? `${CARTO}/voyager_nolabels/{z}/{x}/{y}{r}.png`
@@ -76,7 +69,7 @@ export function carMapBasemapTilesForSelection(
   resolvedLightTiles: StravaMapTileLayerProps,
 ): StravaMapTileLayerProps {
   const keyOverride =
-    parseCartoApiKeyFromTileUrl(resolvedLightTiles.url) || cartoApiKey() || undefined
+    parseCartoApiKeyFromTileUrl(resolvedLightTiles.url) || readCartoApiKey() || undefined
   const next = getCarMapBasemapTiles(basemap, keyOverride)
   if (
     basemap === "light" &&

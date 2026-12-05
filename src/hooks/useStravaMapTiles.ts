@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { writeCartoApiKeyCache } from "../lib/carto-api-key-cache"
 import {
   getStravaMapTileLayerProps,
   type StravaMapTileLayerProps,
@@ -23,9 +24,7 @@ export function useStravaMapTiles(): StravaMapTileLayerProps {
       .then((key) => {
         if (cancelled || !key?.trim()) return
         const trimmed = key.trim()
-        if (window.notch?.mapTiles) {
-          window.notch.mapTiles.cartoApiKey = trimmed
-        }
+        writeCartoApiKeyCache(trimmed)
         setTiles(getStravaMapTileLayerProps(trimmed))
       })
       .catch(() => {

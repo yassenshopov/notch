@@ -1,3 +1,5 @@
+import { readCartoApiKey } from "./carto-api-key-cache"
+
 /** CARTO “light, no labels” — minimal basemap (requires API key on CDN). */
 const CARTO_LIGHT_NOLABELS =
   "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png"
@@ -5,10 +7,6 @@ const CARTO_LIGHT_NOLABELS =
 export type StravaMapTileLayerProps = {
   url: string
   subdomains: string
-}
-
-function cartoApiKey(): string {
-  return import.meta.env.VITE_CARTO_API_KEY?.trim() ?? ""
 }
 
 export function stravaLeafletInteraction(interactive = false) {
@@ -24,7 +22,7 @@ export function stravaLeafletInteraction(interactive = false) {
 }
 
 export function getStravaMapTileLayerProps(apiKeyOverride?: string): StravaMapTileLayerProps {
-  const apiKey = (apiKeyOverride ?? cartoApiKey()).trim()
+  const apiKey = (apiKeyOverride ?? readCartoApiKey()).trim()
   const url = apiKey
     ? `${CARTO_LIGHT_NOLABELS}?key=${encodeURIComponent(apiKey)}`
     : CARTO_LIGHT_NOLABELS
