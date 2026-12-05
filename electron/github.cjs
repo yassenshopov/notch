@@ -1655,6 +1655,59 @@ function rollingDayRangesLocal(dayCount = DAILY_STACK_DAYS) {
   return ranges
 }
 
+function calendarYearWeekRangesLocal(year) {
+  const ranges = []
+  const now = new Date()
+  now.setHours(0, 0, 0, 0)
+  if (year > now.getFullYear() || year < 1970) return ranges
+  const yearEnd =
+    year === now.getFullYear()
+      ? new Date(now.getTime() + 86400000)
+      : new Date(year + 1, 0, 1, 0, 0, 0, 0)
+  let cursor = new Date(year, 0, 1, 0, 0, 0, 0)
+  while (cursor < yearEnd) {
+    const from = new Date(cursor)
+    const weekEnd = new Date(cursor)
+    weekEnd.setDate(weekEnd.getDate() + 7)
+    const cappedEnd = weekEnd > yearEnd ? yearEnd : weekEnd
+    ranges.push({
+      weekStart: localContributionDateKey(from),
+      from: from.toISOString(),
+      to: cappedEnd.toISOString(),
+    })
+    cursor = new Date(cappedEnd)
+  }
+  return ranges
+}
+
+/** Last N local days of a calendar year (or year-to-date for the current year). */
+function calendarYearTailDayRangesLocal(year, dayCount = DAILY_STACK_DAYS) {
+  const ranges = []
+  const now = new Date()
+  now.setHours(0, 0, 0, 0)
+  if (year > now.getFullYear() || year < 1970) return ranges
+  const yearStart = new Date(year, 0, 1, 0, 0, 0, 0)
+  let end = year === now.getFullYear() ? now : new Date(year, 11, 31, 0, 0, 0, 0)
+  const windowStart = new Date(end)
+  windowStart.setDate(windowStart.getDate() - dayCount)
+  let cursor = windowStart < yearStart ? yearStart : windowStart
+  cursor = new Date(cursor)
+  const dayEndExclusive = new Date(end)
+  dayEndExclusive.setDate(dayEndExclusive.getDate() + 1)
+  while (cursor < dayEndExclusive) {
+    const from = new Date(cursor)
+    const dayEnd = new Date(cursor)
+    dayEnd.setDate(dayEnd.getDate() + 1)
+    ranges.push({
+      weekStart: localContributionDateKey(from),
+      from: from.toISOString(),
+      to: dayEnd.toISOString(),
+    })
+    cursor = dayEnd
+  }
+  return ranges
+}
+
 /** Legend + bars use top N repos; everything else rolls into __other__ so stacks always sum to total. */
 function packRepoStackBuckets(rawRows, topRepos, repoUrls) {
   const topSet = new Set(topRepos)
@@ -1719,6 +1772,44 @@ async function fetchRepoCommitsForRange(from, to) {
   return { target: listed, repos }
 }
 
+async function fetchRawRepoStackBuckets(ranges) {
+  if (!ranges.length) return []
+  return asyncPool(WEEKLY_STACK_CONCURRENCY, ranges, async (range) => {
+    try {
+      const { target, repos } = await fetchRepoCommitsForRange(range.from, range.to)
+      return {
+        weekStart: range.weekStart,
+        total: target,
+        repos,
+      }
+    } catch {
+      return { weekStart: range.weekStart, total: 0, repos: [] }
+    }
+  })
+}
+
+function finalizeRepoStackPayload(rawWeeks, rawDays = []) {
+  const totalsByRepo = new Map()
+  const repoUrls = {}
+  for (const week of rawWeeks) {
+    for (const row of week.repos) {
+      totalsByRepo.set(row.repo, (totalsByRepo.get(row.repo) ?? 0) + row.count)
+      if (!repoUrls[row.repo]) repoUrls[row.repo] = row.url
+    }
+  }
+
+  const rankedRepos = [...totalsByRepo.entries()].sort((a, b) => b[1] - a[1])
+  const topRepos = rankedRepos.slice(0, WEEKLY_STACK_TOP).map(([repo]) => repo)
+
+  return {
+    stackVersion: WEEKLY_STACK_VERSION,
+    topRepos,
+    repoUrls,
+    weeks: packRepoStackBuckets(rawWeeks, topRepos, repoUrls),
+    days: packRepoStackBuckets(rawDays, topRepos, repoUrls),
+  }
+}
+
 async function loadWeeklyRepoStack(force) {
   const cacheKey = "github:insights:weekly-stack:v5"
   if (force) cache.invalidate(cacheKey)
@@ -1727,58 +1818,59 @@ async function loadWeeklyRepoStack(force) {
     staleMs: INSIGHTS_STALE_MS,
     force,
     fetcher: async () => {
-      const ranges = rollingWeekRangesLocal(365)
-      const fetched = await asyncPool(WEEKLY_STACK_CONCURRENCY, ranges, async (range) => {
-        try {
-          const { target, repos } = await fetchRepoCommitsForRange(range.from, range.to)
-          return {
-            weekStart: range.weekStart,
-            total: target,
-            repos,
-          }
-        } catch {
-          return { weekStart: range.weekStart, total: 0, repos: [] }
-        }
-      })
-
-      const totalsByRepo = new Map()
-      const repoUrls = {}
-      for (const week of fetched) {
-        for (const row of week.repos) {
-          totalsByRepo.set(row.repo, (totalsByRepo.get(row.repo) ?? 0) + row.count)
-          if (!repoUrls[row.repo]) repoUrls[row.repo] = row.url
-        }
-      }
-
-      const rankedRepos = [...totalsByRepo.entries()].sort((a, b) => b[1] - a[1])
-      const topRepos = rankedRepos.slice(0, WEEKLY_STACK_TOP).map(([repo]) => repo)
-
-      const weeks = packRepoStackBuckets(fetched, topRepos, repoUrls)
-
-      const dayRanges = rollingDayRangesLocal(DAILY_STACK_DAYS)
-      const dayFetched = await asyncPool(WEEKLY_STACK_CONCURRENCY, dayRanges, async (range) => {
-        try {
-          const { target, repos } = await fetchRepoCommitsForRange(range.from, range.to)
-          return {
-            weekStart: range.weekStart,
-            total: target,
-            repos,
-          }
-        } catch {
-          return { weekStart: range.weekStart, total: 0, repos: [] }
-        }
-      })
-      const days = packRepoStackBuckets(dayFetched, topRepos, repoUrls)
-
-      return {
-        stackVersion: WEEKLY_STACK_VERSION,
-        topRepos,
-        repoUrls,
-        weeks,
-        days,
-      }
+      const rawWeeks = await fetchRawRepoStackBuckets(rollingWeekRangesLocal(365))
+      const rawDays = await fetchRawRepoStackBuckets(rollingDayRangesLocal(DAILY_STACK_DAYS))
+      return finalizeRepoStackPayload(rawWeeks, rawDays)
     },
   })
+}
+
+async function loadWeeklyRepoStackForYear(year, force) {
+  const cacheKey = `github:insights:weekly-stack-year:v5:${year}`
+  if (force) cache.invalidate(cacheKey)
+  return cache.get(cacheKey, {
+    ttlMs: INSIGHTS_TTL_MS,
+    staleMs: INSIGHTS_STALE_MS,
+    force,
+    fetcher: async () => {
+      const rawWeeks = await fetchRawRepoStackBuckets(calendarYearWeekRangesLocal(year))
+      const rawDays = await fetchRawRepoStackBuckets(
+        calendarYearTailDayRangesLocal(year, DAILY_STACK_DAYS),
+      )
+      return finalizeRepoStackPayload(rawWeeks, rawDays)
+    },
+  })
+}
+
+async function loadWeeklyRepoStackAllTime(force) {
+  const cacheKey = "github:insights:weekly-stack-all:v5"
+  if (force) cache.invalidate(cacheKey)
+  return cache.get(cacheKey, {
+    ttlMs: INSIGHTS_TTL_MS,
+    staleMs: INSIGHTS_STALE_MS,
+    force,
+    fetcher: async () => {
+      const user = await gh("/user")
+      const startYear = accountStartYear(user.created_at)
+      const endYear = new Date().getFullYear()
+      const yearNums = []
+      for (let y = endYear; y >= startYear; y--) yearNums.push(y)
+      const chunks = await asyncPool(2, yearNums, async (y) =>
+        fetchRawRepoStackBuckets(calendarYearWeekRangesLocal(y)),
+      )
+      const rawWeeks = chunks
+        .flat()
+        .sort((a, b) => a.weekStart.localeCompare(b.weekStart))
+      const rawDays = await fetchRawRepoStackBuckets(rollingDayRangesLocal(DAILY_STACK_DAYS))
+      return finalizeRepoStackPayload(rawWeeks, rawDays)
+    },
+  })
+}
+
+function weeklyRepoStackSnapshotKey(options = {}) {
+  if (options.allTime === true) return "weekly_repo_stack:all"
+  if (typeof options.year === "number") return `weekly_repo_stack:${options.year}`
+  return "weekly_repo_stack"
 }
 
 async function weeklyRepoStack(options = {}) {
@@ -1796,11 +1888,11 @@ async function weeklyRepoStack(options = {}) {
     }
   }
 
+  const snapshotKey = weeklyRepoStackSnapshotKey(options)
+
   if (!force) {
     const login = await githubStore.readLatestLogin().catch(() => null)
-    const row = login
-      ? await githubStore.readSnapshotWithMeta(login, "weekly_repo_stack")
-      : null
+    const row = login ? await githubStore.readSnapshotWithMeta(login, snapshotKey) : null
     if (
       row?.payload?.weeks?.length &&
       row.payload.stackVersion === WEEKLY_STACK_VERSION
@@ -1813,7 +1905,14 @@ async function weeklyRepoStack(options = {}) {
   }
 
   try {
-    const payload = await loadWeeklyRepoStack(force)
+    let payload
+    if (options.allTime === true) {
+      payload = await loadWeeklyRepoStackAllTime(force)
+    } else if (typeof options.year === "number") {
+      payload = await loadWeeklyRepoStackForYear(options.year, force)
+    } else {
+      payload = await loadWeeklyRepoStack(force)
+    }
     const result = {
       configured: true,
       connected: true,
@@ -1823,13 +1922,13 @@ async function weeklyRepoStack(options = {}) {
       .then((u) => u?.login)
       .catch(() => githubStore.readLatestLogin())
     if (login) {
-      await githubStore.writeSnapshot(login, "weekly_repo_stack", result).catch(() => {})
+      await githubStore.writeSnapshot(login, snapshotKey, result).catch(() => {})
     }
     return result
   } catch (err) {
     const login = await githubStore.readLatestLogin().catch(() => null)
     const cached = login
-      ? await githubStore.readSnapshot(login, "weekly_repo_stack").catch(() => null)
+      ? await githubStore.readSnapshot(login, snapshotKey).catch(() => null)
       : null
     if (cached?.weeks) {
       return { ...cached, fromCache: true }

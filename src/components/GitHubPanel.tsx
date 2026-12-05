@@ -19,6 +19,7 @@ import {
   resolveHeroContributionView,
   type GitHubHeroPeriod,
 } from "../lib/github-hero-period"
+import { filterRepoWeeklyStackForHeroPeriod } from "../lib/github-repo-stack-period"
 import { AnimatedNumber } from "./AnimatedNumber"
 import { GitHubProfileHeader } from "./GitHubProfileHeader"
 import { GitHubNotificationsMenu } from "./GitHubNotificationsMenu"
@@ -54,7 +55,7 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
     weeklyStack,
     loading: weeklyStackLoading,
     refresh: refreshWeeklyStack,
-  } = useGitHubWeeklyRepoStack(insightsActive)
+  } = useGitHubWeeklyRepoStack(insightsActive, heroPeriod)
   const privacy = usePrivacyMode()
   const loginLabel = status.login ? `@${maskLogin(status.login, privacy)}` : ""
 
@@ -80,6 +81,10 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
         ? listAllTimeHeroYearColumns(insights.years, currentYear)
         : undefined,
     [heroPeriod, insights.years, currentYear],
+  )
+  const repoStackForPeriod = useMemo(
+    () => filterRepoWeeklyStackForHeroPeriod(weeklyStack, heroPeriod, currentYear),
+    [weeklyStack, heroPeriod, currentYear],
   )
 
   if (fullPage && loading && status.configured && !status.login) {
@@ -259,7 +264,8 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
 
         <GitHubRepoWeeklyStackChart
           className="w-full min-w-0"
-          data={weeklyStack}
+          data={repoStackForPeriod}
+          period={heroPeriod}
           loading={weeklyStackLoading}
         />
 
@@ -267,7 +273,7 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
         <BentoTile col={12} surface={false} className="py-1">
           <GitHubRepositoriesPanel
             repoCatalog={insights.repoCatalog}
-            weeklyStack={weeklyStack}
+            weeklyStack={repoStackForPeriod}
             chartYear={chartYear}
             viewerLogin={status.login}
             viewerAvatarUrl={status.avatarUrl}

@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useState } from "react"
-import { fetchGitHubWeeklyRepoStack, type GitHubRepoWeeklyStack } from "../lib/github"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import type { GitHubHeroPeriod } from "../lib/github-hero-period"
+import {
+  fetchGitHubWeeklyRepoStack,
+  gitHubRepoStackFetchOptions,
+  type GitHubRepoWeeklyStack,
+} from "../lib/github"
 
 const idle: GitHubRepoWeeklyStack = {
   configured: false,
@@ -10,7 +15,9 @@ const idle: GitHubRepoWeeklyStack = {
   days: [],
 }
 
-export function useGitHubWeeklyRepoStack(active: boolean) {
+export function useGitHubWeeklyRepoStack(active: boolean, period: GitHubHeroPeriod = "rolling") {
+  const fetchOptions = useMemo(() => gitHubRepoStackFetchOptions(period), [period])
+  const requestKey = useMemo(() => JSON.stringify(fetchOptions), [fetchOptions])
   const [data, setData] = useState<GitHubRepoWeeklyStack>(idle)
   const [loading, setLoading] = useState(() => active)
 
@@ -19,20 +26,21 @@ export function useGitHubWeeklyRepoStack(active: boolean) {
       if (!active) return
       setLoading(true)
       try {
-        setData(await fetchGitHubWeeklyRepoStack({ force }))
+        setData(await fetchGitHubWeeklyRepoStack({ ...fetchOptions, force }))
       } catch {
         setData({ ...idle, error: "github_weekly_stack_error" })
       } finally {
         setLoading(false)
       }
     },
-    [active],
+    [active, fetchOptions],
   )
 
   useEffect(() => {
     if (!active) return
+    setData((prev) => ({ ...prev, weeks: [], days: [] }))
     void refresh()
-  }, [active, refresh])
+  }, [active, requestKey, refresh])
 
   return { weeklyStack: data, loading, refresh: () => void refresh(true) }
 }

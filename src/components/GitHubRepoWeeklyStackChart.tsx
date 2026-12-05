@@ -18,6 +18,8 @@ import {
   bucketsForRepoStackGranularity,
   type RepoStackGranularity,
 } from "../lib/github-repo-stack-granularity"
+import type { GitHubHeroPeriod } from "../lib/github-hero-period"
+import { repoMixSubtitle } from "../lib/github-repo-stack-period"
 import { SegmentedControl } from "./SegmentedControl"
 import { cn } from "../lib/utils"
 
@@ -25,6 +27,7 @@ type StackMode = "count" | "mix"
 
 type Props = {
   data: GitHubRepoWeeklyStack
+  period: GitHubHeroPeriod
   loading?: boolean
   className?: string
 }
@@ -39,29 +42,26 @@ type HoverState = {
 
 const GRANULARITY_META: Record<
   RepoStackGranularity,
-  { title: string; subtitle: string; aria: string; loading: string }
+  { title: string; aria: string; loading: string }
 > = {
   daily: {
     title: "Repo mix",
-    subtitle: "Daily commit split · last 45 days",
     aria: "Daily stacked bar chart of repository commits",
     loading: "Loading daily repo breakdown…",
   },
   weekly: {
     title: "Repo mix",
-    subtitle: "Weekly commit split · last 365 days",
     aria: "Weekly stacked bar chart of repository commits",
     loading: "Loading weekly repo breakdown… (first load can take about a minute)",
   },
   monthly: {
     title: "Repo mix",
-    subtitle: "Monthly commit split · last 12 months",
     aria: "Monthly stacked bar chart of repository commits",
     loading: "Loading monthly view…",
   },
 }
 
-export function GitHubRepoWeeklyStackChart({ data, loading, className }: Props) {
+export function GitHubRepoWeeklyStackChart({ data, period, loading, className }: Props) {
   const [granularity, setGranularity] = useState<RepoStackGranularity>("weekly")
   const [mode, setMode] = useState<StackMode>("count")
   const [hover, setHover] = useState<HoverState | null>(null)
@@ -109,6 +109,7 @@ export function GitHubRepoWeeklyStackChart({ data, loading, className }: Props) 
 
   const hoverBucket = hover != null ? buckets[hover.index] : null
   const meta = GRANULARITY_META[granularity]
+  const subtitle = repoMixSubtitle(period, granularity)
   const waitingDaily = granularity === "daily" && !data.days?.length && (loading || data.weeks.length > 0)
   const showLoading = loading && buckets.length === 0
 
@@ -120,7 +121,7 @@ export function GitHubRepoWeeklyStackChart({ data, loading, className }: Props) 
           onGranularityChange={setGranularity}
           mode={mode}
           onModeChange={setMode}
-          subtitle={meta.subtitle}
+          subtitle={subtitle}
         />
         <p className="text-[12px] text-black/45 dark:text-white/45">{meta.loading}</p>
       </section>
@@ -135,7 +136,7 @@ export function GitHubRepoWeeklyStackChart({ data, loading, className }: Props) 
           onGranularityChange={setGranularity}
           mode={mode}
           onModeChange={setMode}
-          subtitle={meta.subtitle}
+          subtitle={subtitle}
         />
         <p className="text-[12px] text-red-400/90">Couldn&apos;t load repo stacks ({data.error}).</p>
       </section>
@@ -150,7 +151,7 @@ export function GitHubRepoWeeklyStackChart({ data, loading, className }: Props) 
           onGranularityChange={setGranularity}
           mode={mode}
           onModeChange={setMode}
-          subtitle={meta.subtitle}
+          subtitle={subtitle}
         />
         <p className="text-[12px] text-black/45 dark:text-white/45">No repo mix data yet.</p>
       </section>
@@ -164,7 +165,7 @@ export function GitHubRepoWeeklyStackChart({ data, loading, className }: Props) 
         onGranularityChange={setGranularity}
         mode={mode}
         onModeChange={setMode}
-        subtitle={meta.subtitle}
+        subtitle={subtitle}
       />
 
       {hoverBucket && hover && typeof document !== "undefined"

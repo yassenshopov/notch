@@ -214,9 +214,11 @@ interface NotchBridge {
     insights: (options?: { force?: boolean; year?: number }) => Promise<
       import("./lib/github").GitHubActivityInsights
     >
-    weeklyRepoStack: (options?: { force?: boolean }) => Promise<
-      import("./lib/github").GitHubRepoWeeklyStack
-    >
+    weeklyRepoStack: (options?: {
+      force?: boolean
+      year?: number
+      allTime?: boolean
+    }) => Promise<import("./lib/github").GitHubRepoWeeklyStack>
     openUrl: (url: string) => Promise<void>
     dayBreakdown: (options: {
       date: string

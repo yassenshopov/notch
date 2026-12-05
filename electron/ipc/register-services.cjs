@@ -321,7 +321,11 @@ function registerServicesIpc(ipcMain, deps) {
           force: options?.force === true,
         })
       }
-      return await github.weeklyRepoStack({ force: options?.force === true })
+      return await github.weeklyRepoStack({
+        force: options?.force === true,
+        year: typeof options?.year === "number" ? options.year : undefined,
+        allTime: options?.allTime === true,
+      })
     } catch (err) {
       return {
         configured: github.configured(),

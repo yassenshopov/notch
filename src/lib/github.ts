@@ -721,9 +721,23 @@ export async function fetchGitHubIssueDetail(
   }
 }
 
-export async function fetchGitHubWeeklyRepoStack(options?: {
+export type GitHubWeeklyRepoStackFetchOptions = {
   force?: boolean
-}): Promise<GitHubRepoWeeklyStack> {
+  year?: number
+  allTime?: boolean
+}
+
+export function gitHubRepoStackFetchOptions(
+  period: import("./github-hero-period").GitHubHeroPeriod,
+): GitHubWeeklyRepoStackFetchOptions {
+  if (period === "all") return { allTime: true }
+  if (period === "rolling") return {}
+  return { year: period }
+}
+
+export async function fetchGitHubWeeklyRepoStack(
+  options?: GitHubWeeklyRepoStackFetchOptions,
+): Promise<GitHubRepoWeeklyStack> {
   const bridge = window.notch?.github
   if (!bridge?.weeklyRepoStack) {
     return { ...idleWeeklyStack, error: "no_electron" }
