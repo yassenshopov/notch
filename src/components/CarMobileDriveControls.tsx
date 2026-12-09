@@ -1,4 +1,4 @@
-import { useUser } from "@clerk/react"
+import { useUser } from "../lib/clerk-ui"
 import { useCallback, useEffect, useState } from "react"
 import { useCarData } from "../context/CarDataContext"
 import { connectObdAdapter, isDriveActive, startMobileDrive, stopMobileDrive } from "../lib/car-mobile-drive"

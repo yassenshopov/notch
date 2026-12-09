@@ -1,10 +1,12 @@
 import { useState } from "react"
+import { CarTripDownloadButton } from "./CarTripDownloadButton"
 import { useCarData } from "../context/CarDataContext"
+import type { CarTrip } from "../lib/car-mock"
 import { isClerkSupabaseConfigured } from "../lib/clerk-supabase"
 import { isElectronNotch } from "../lib/platform/runtime"
 import { cn } from "../lib/utils"
 
-export function CarDesktopTripsRefresh() {
+export function CarDesktopTripsRefresh({ selectedTrip }: { selectedTrip?: CarTrip | null }) {
   const { refreshTrips, tripsLoadError } = useCarData()
   const [note, setNote] = useState<string | null>(null)
 
@@ -20,19 +22,24 @@ export function CarDesktopTripsRefresh() {
         <code className="text-[10px]">car_vehicle_trips</code>). Sign in here with the same account, then refresh.
         {isClerkSupabaseConfigured()
           ? " Supabase env is configured."
-          : " Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env."}
+          : " Set VITE_SUPABASE_* or NEXT_PUBLIC_SUPABASE_* in .env and restart the desktop app."}
       </p>
-      <button
-        type="button"
-        className={cn(
-          "mt-2 rounded-lg border border-black/10 px-3 py-1.5 text-[12px] font-medium dark:border-white/15",
-        )}
-        onClick={() => {
-          void refreshTrips().then(() => setNote("Refresh finished"))
-        }}
-      >
-        Refresh journeys
-      </button>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={cn(
+            "rounded-lg border border-black/10 px-3 py-1.5 text-[12px] font-medium dark:border-white/15",
+          )}
+          onClick={() => {
+            void refreshTrips().then(() => setNote("Refresh finished"))
+          }}
+        >
+          Refresh journeys
+        </button>
+        {selectedTrip ? (
+          <CarTripDownloadButton trip={selectedTrip} label="Download selected trip" />
+        ) : null}
+      </div>
       {tripsLoadError ? (
         <p className="mt-2 text-[11px] text-amber-700/80 dark:text-amber-300/80">
           Could not load trips: {tripsLoadError}. Sign in, run migration v9, and apply{" "}

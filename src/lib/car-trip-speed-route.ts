@@ -7,9 +7,9 @@ import {
 } from "./strava-route-playback"
 
 export type CarSpeedRoutePoint = StravaRoutePoint & {
-  speedKmh: number
+  speedKmh: number | null
   t_s: number
-  rpm: number
+  rpm: number | null
 }
 
 export type SpeedColoredSegment = {
@@ -29,7 +29,8 @@ export function speedToColor(speedKmh: number, maxKmh: number): string {
 
 function sampleMaxSpeed(samples: ObdTripSample[]): number {
   if (samples.length === 0) return 50
-  return Math.max(10, ...samples.map((s) => s.speed_kmh))
+  const speeds = samples.map((s) => s.speed_kmh).filter((v): v is number => v != null)
+  return speeds.length ? Math.max(10, ...speeds) : 50
 }
 
 function telemetryDurationSec(samples: ObdTripSample[]): number {
@@ -42,7 +43,13 @@ function cumulativeDistanceFromSamples(samples: ObdTripSample[]): number[] {
   let km = 0
   for (let i = 0; i < samples.length - 1; i++) {
     const dt = samples[i + 1].t_s - samples[i].t_s
-    const avg = (samples[i].speed_kmh + samples[i + 1].speed_kmh) / 2
+    const a = samples[i].speed_kmh
+    const b = samples[i + 1].speed_kmh
+    if (a == null || b == null) {
+      out.push(km)
+      continue
+    }
+    const avg = (a + b) / 2
     km += (avg * dt) / 3600
     out.push(km)
   }
@@ -121,7 +128,9 @@ export function buildSpeedColoredSegments(
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i]
     const b = points[i + 1]
-    const speed = (a.speedKmh + b.speedKmh) / 2
+    const av = a.speedKmh ?? 0
+    const bv = b.speedKmh ?? 0
+    const speed = (av + bv) / 2
     segments.push({
       positions: [
         [a.lat, a.lng],
@@ -167,5 +176,5 @@ export function telemetrySampleAtProgress(samples: ObdTripSample[], progress: nu
 
 export function heatPointsFromSpeedRoute(points: CarSpeedRoutePoint[]): [number, number, number][] {
   const max = sampleMaxSpeed(points.map((p) => ({ speed_kmh: p.speedKmh } as ObdTripSample)))
-  return points.map((p) => [p.lat, p.lng, Math.max(0.08, p.speedKmh / max)])
+  return points.map((p) => [p.lat, p.lng, Math.max(0.08, (p.speedKmh ?? 0) / max)])
 }

@@ -1,0 +1,31 @@
+{
+  "vehicleId": "mazda6",
+  "discoveredAt": "2026-11-27T18:48:27.817458+00:00",
+  "source": "safe_scan_20261127T184827Z.json",
+  "supportedPidHex": [
+    "03",
+    "04",
+    "05",
+    "0C",
+    "0D",
+    "0E",
+    "0F",
+    "10",
+    "11",
+    "1C",
+    "1F",
+    "21",
+    "30",
+    "31",
+    "41",
+    "42",
+    "49",
+    "06",
+    "07"
+  ],
+  "unsupportedExplicit": ["2F"],
+  "notes": [
+    "012F fuel level not advertised on primary PCM bitmap.",
+    "Multi-responder bitmaps may differ; refresh with in-app PID discovery."
+  ]
+}

@@ -34,6 +34,7 @@ export function inferRouteFromObdSamples(
     const a = samples[i]
     const b = samples[i + 1]
     const dt = Math.max(0, b.t_s - a.t_s)
+    if (a.speed_kmh == null || b.speed_kmh == null) continue
     const avgSpeed = (a.speed_kmh + b.speed_kmh) / 2
     const distM = (avgSpeed * dt) / 3.6
 
@@ -46,7 +47,7 @@ export function inferRouteFromObdSamples(
     wasMoving = moving
   }
 
-  if (path.length === 1 && samples.some((s) => s.speed_kmh > 0)) {
+  if (path.length === 1 && samples.some((s) => (s.speed_kmh ?? 0) > 0)) {
     const loop: [number, number][] = [
       origin,
       movePoint(origin[0], origin[1], 40, 120),

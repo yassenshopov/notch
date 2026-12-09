@@ -1,4 +1,5 @@
 import { applyMazda6ObdSession } from "./car-obd-session"
+import type { CarObdJourneyRecord, JourneyPhase, ObdPidValue } from "./car-obd-schema"
 import type { CarViewerModelId } from "./car-model-loader"
 
 export type CarStatus = "parked" | "driving" | "idle"
@@ -40,14 +41,31 @@ export type CarSpec = {
 export type ObdTripSample = {
   t_s: number
   iso: string
-  speed_kmh: number
-  rpm: number
-  coolant_c: number
-  load_pct: number
+  phase?: JourneyPhase
+  speed_kmh: number | null
+  rpm: number | null
+  coolant_c: number | null
+  load_pct: number | null
   throttle_pct: number | null
+  stft_pct?: number | null
+  ltft_pct?: number | null
+  maf_gs?: number | null
+  voltage_v?: number | null
+  map_kpa?: number | null
+  iat_c?: number | null
+  ignition_timing_deg?: number | null
+  pedal_d_pct?: number | null
+  fuel_level_pct?: number | null
+  baro_kpa?: number | null
+  ambient_c?: number | null
+  runtime_s?: number | null
+  fuel_system_status?: string | null
+  o2_b1s1_v?: number | null
   lat?: number
   lng?: number
   accuracy_m?: number
+  /** Full per-signal metadata when captured by the v1 journey recorder. */
+  signals?: Record<string, ObdPidValue>
 }
 
 export type CarTripRoute = {
@@ -69,6 +87,8 @@ export type CarTrip = {
   peakSpeedKmh?: number
   peakRpm?: number
   telemetry?: ObdTripSample[]
+  /** Raw longitudinal recorder payload (per-PID timestamps, DTC snapshots, diagnostics). */
+  obdRecord?: CarObdJourneyRecord
   /** Full GPS polyline when distinct from `route.path` (Android drive logs). */
   gpsPath?: [number, number][]
   route?: CarTripRoute

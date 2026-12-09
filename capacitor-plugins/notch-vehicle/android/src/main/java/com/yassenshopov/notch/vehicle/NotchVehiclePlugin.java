@@ -20,7 +20,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -54,10 +53,13 @@ public class NotchVehiclePlugin extends Plugin {
 
   private final List<JSObject> driveSamples = new ArrayList<>();
   private volatile long driveT0Ms = 0;
-  private volatile long lastSlowMs = 0;
-  private double lastCoolant = 0;
-  private double lastLoad = 0;
-  private double lastThrottle = 0;
+  private ObdDriveRecorder obdRecorder;
+  private JSObject obdRecordResult;
+  private final Object elmLock = new Object();
+  private final Object rxLock = new Object();
+  private final StringBuilder rxBuf = new StringBuilder();
+  private volatile boolean rxRunning = false;
+  private Thread rxThread;
 
   @PluginMethod
   public void listBondedDevices(PluginCall call) {
@@ -181,6 +183,7 @@ public class NotchVehiclePlugin extends Plugin {
             socket.connect();
             in = socket.getInputStream();
             out = socket.getOutputStream();
+            startRx();
             connectedName = device.getName() != null ? device.getName() : device.getAddress();
             JSObject ret = new JSObject();
             ret.put("connected", true);
@@ -236,12 +239,10 @@ public class NotchVehiclePlugin extends Plugin {
     driveSamples.clear();
     DriveLogLocation.reset();
     driveT0Ms = System.currentTimeMillis();
-    lastSlowMs = driveT0Ms;
-    lastCoolant = 0;
-    lastLoad = 0;
-    lastThrottle = 0;
+    obdRecordResult = null;
+    obdRecorder = new ObdDriveRecorder(this::transceiveObd, driveT0Ms);
     NotchDriveService.start(getContext());
-    IO.execute(this::driveSampleLoop);
+    IO.execute(this::driveSampleLoopV2);
     JSObject ret = new JSObject();
     ret.put("started", true);
     resolve(call, ret);
@@ -264,6 +265,7 @@ public class NotchVehiclePlugin extends Plugin {
             ret.put("path", "");
             ret.put("gpsPath", DriveLogLocation.pathAsJs());
             ret.put("samples", samples);
+            if (obdRecordResult != null) ret.put("obdRecord", obdRecordResult);
             resolve(call, ret);
           } catch (Exception e) {
             reject(call, e.getMessage());
@@ -281,95 +283,146 @@ public class NotchVehiclePlugin extends Plugin {
     resolve(call, ret);
   }
 
-  /** ~2 Hz fast loop (speed + RPM); slow PIDs ~5s; GPS stamped each sample from foreground service. */
-  private void driveSampleLoop() {
-    final int fastWaitMs = 260;
-    final int slowWaitMs = 300;
-    final long targetPeriodMs = 280;
-
-    while (logging && out != null && in != null) {
-      long loopStart = System.currentTimeMillis();
+  /** PID acquisition and snapshot emission run on separate clocks. */
+  private void driveSampleLoopV2() {
+    if (obdRecorder != null) {
       try {
-        JSObject row = new JSObject();
-        double tS = Math.round((loopStart - driveT0Ms) / 100.0) / 10.0;
-        row.put("t_s", tS);
-        row.put("iso", Instant.ofEpochMilli(loopStart).toString());
+        configureElmForDrive();
+        obdRecorder.captureDtcBookendsStart();
+        obdRecorder.discoverSupported();
+      } catch (Exception ignored) {
+        /* seed PIDs */
+      }
+    }
+    while (logging && out != null && in != null && obdRecorder != null) {
+      boolean acquired = false;
+      JSObject row = null;
+      try {
+        acquired = obdRecorder.acquireNext(System.currentTimeMillis());
+        row = obdRecorder.snapshotIfDue(System.currentTimeMillis());
+      } catch (InterruptedException interrupted) {
+        Thread.currentThread().interrupt();
+        break;
+      } catch (Exception ignored) {
+        /* single bad command — keep logging */
+      }
 
-        String spdRaw = transceiveObd("010D", fastWaitMs);
-        Integer speed = parseU8(spdRaw, "0D");
-        row.put("speed_kmh", speed != null ? speed : 0);
-
-        String rpmRaw = transceiveObd("010C", fastWaitMs);
-        Double rpm = parseRpm(rpmRaw);
-        row.put("rpm", rpm != null ? rpm : 0);
-
-        if (loopStart - lastSlowMs >= 5000) {
-          String ectRaw = transceiveObd("0105", slowWaitMs);
-          Integer ect = parseU8(ectRaw, "05");
-          lastCoolant = ect != null ? ect - 40 : lastCoolant;
-
-          String loadRaw = transceiveObd("0104", slowWaitMs);
-          Integer load = parseU8(loadRaw, "04");
-          lastLoad = load != null ? Math.round(load * 1000.0 / 255) / 10.0 : lastLoad;
-
-          String thrRaw = transceiveObd("0111", slowWaitMs);
-          Integer thr = parseU8(thrRaw, "11");
-          lastThrottle = thr != null ? Math.round(thr * 1000.0 / 255) / 10.0 : lastThrottle;
-
-          lastSlowMs = loopStart;
-        }
-
-        row.put("coolant_c", lastCoolant);
-        row.put("load_pct", lastLoad);
-        row.put("throttle_pct", lastThrottle);
+      if (row != null) {
         DriveLogLocation.stampOnto(row);
-
         synchronized (driveSamples) {
           driveSamples.add(row);
           sampleCount = driveSamples.size();
         }
-
         JSObject evt = new JSObject();
         evt.put("json", row.toString());
         notifyListeners("driveSample", evt);
-      } catch (Exception ignored) {
-        /* single bad loop — keep logging */
       }
 
-      long elapsed = System.currentTimeMillis() - loopStart;
-      long sleepMs = Math.max(30, targetPeriodMs - elapsed);
-      if (logging) {
+      if (!acquired && row == null && logging) {
         try {
-          Thread.sleep(sleepMs);
+          Thread.sleep(15);
         } catch (InterruptedException ignored) {
           Thread.currentThread().interrupt();
           break;
         }
       }
     }
-  }
-
-  private String transceiveObd(String command, int waitMs) throws IOException, InterruptedException {
-    if (out == null || in == null) {
-      throw new IOException("Not connected");
+    if (obdRecorder != null) {
+      try {
+        obdRecordResult = obdRecorder.finishRecord();
+      } catch (Exception ignored) {
+        obdRecordResult = null;
+      }
     }
-    drainObdInput();
-    String payload = command.trim() + "\r";
-    out.write(payload.getBytes(StandardCharsets.US_ASCII));
-    out.flush();
-    Thread.sleep(waitMs);
-    byte[] buf = new byte[4096];
-    int n = in.read(buf);
-    return n > 0 ? new String(buf, 0, n, StandardCharsets.UTF_8) : "";
   }
 
-  private void drainObdInput() throws IOException {
-    if (in == null) return;
-    int avail = in.available();
-    while (avail > 0) {
-      long skipped = in.skip(avail);
-      if (skipped <= 0) break;
-      avail = in.available();
+  private void configureElmForDrive() {
+    for (String command : new String[] {"ATE0", "ATL0", "ATS1", "ATH0"}) {
+      try {
+        transceiveObd(command, 500);
+      } catch (Exception ignored) {
+        return;
+      }
+    }
+  }
+
+  /**
+   * One command at a time. `waitMs` is the deadline for the ELM `>` prompt, not a fixed sleep.
+   * A successful ECU reply returns as soon as the prompt arrives.
+   */
+  private String transceiveObd(String command, int waitMs) throws IOException, InterruptedException {
+    synchronized (elmLock) {
+      if (out == null || in == null) {
+        throw new IOException("Not connected");
+      }
+      if (rxThread == null || !rxThread.isAlive()) startRx();
+      synchronized (rxLock) {
+        rxBuf.setLength(0);
+      }
+      out.write((command.trim() + "\r").getBytes(StandardCharsets.US_ASCII));
+      out.flush();
+      String text = waitForPrompt(waitMs);
+      if (text.indexOf('>') < 0) {
+        out.write('\r');
+        out.flush();
+        text = text + waitForPrompt(200);
+      }
+      return text;
+    }
+  }
+
+  private String waitForPrompt(int timeoutMs) throws InterruptedException {
+    long deadline = System.currentTimeMillis() + Math.max(20, timeoutMs);
+    synchronized (rxLock) {
+      while (rxBuf.indexOf(">") < 0) {
+        long remaining = deadline - System.currentTimeMillis();
+        if (remaining <= 0) break;
+        rxLock.wait(remaining);
+      }
+      String text = rxBuf.toString();
+      rxBuf.setLength(0);
+      return text;
+    }
+  }
+
+  private void startRx() {
+    if (in == null || (rxThread != null && rxThread.isAlive())) return;
+    rxRunning = true;
+    synchronized (rxLock) {
+      rxBuf.setLength(0);
+    }
+    final InputStream stream = in;
+    rxThread =
+        new Thread(
+            () -> {
+              byte[] buf = new byte[256];
+              while (rxRunning && stream != null) {
+                try {
+                  int n = stream.read(buf);
+                  if (n < 0) break;
+                  if (n == 0) continue;
+                  synchronized (rxLock) {
+                    rxBuf.append(new String(buf, 0, n, StandardCharsets.ISO_8859_1));
+                    rxLock.notifyAll();
+                  }
+                } catch (IOException e) {
+                  break;
+                }
+              }
+              rxRunning = false;
+              synchronized (rxLock) {
+                rxLock.notifyAll();
+              }
+            },
+            "elm-rx");
+    rxThread.setDaemon(true);
+    rxThread.start();
+  }
+
+  private void stopRx() {
+    rxRunning = false;
+    synchronized (rxLock) {
+      rxLock.notifyAll();
     }
   }
 
@@ -391,6 +444,7 @@ public class NotchVehiclePlugin extends Plugin {
 
   private void disconnectSilently() {
     logging = false;
+    stopRx();
     synchronized (driveSamples) {
       driveSamples.clear();
     }
@@ -399,6 +453,15 @@ public class NotchVehiclePlugin extends Plugin {
       if (socket != null) socket.close();
     } catch (IOException ignored) {
     }
+    Thread reader = rxThread;
+    if (reader != null && reader != Thread.currentThread()) {
+      try {
+        reader.join(400);
+      } catch (InterruptedException ignored) {
+        Thread.currentThread().interrupt();
+      }
+    }
+    rxThread = null;
     socket = null;
     in = null;
     out = null;

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { isClerkSupabaseConfigured } from "./clerk-supabase"
+import { formatSupabaseClerkError, isClerkSupabaseConfigured } from "./clerk-supabase"
 import { upsertCarTripToSupabase } from "./car-supabase-trips"
 import { clearPendingSync, pendingSyncTripIds, loadStoredTrips } from "./car-trip-store"
 import { isMobileNotch } from "./platform/runtime"
@@ -27,7 +27,8 @@ export async function syncCarTripsToDb(
     return {
       ok: false,
       synced: 0,
-      error: "Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in the app build",
+      error:
+        "Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_* aliases) in .env, then rebuild Android",
     }
   }
 
@@ -63,7 +64,7 @@ export async function syncCarTripsToDb(
       await clearPendingSync(trip.id)
       synced++
     } else {
-      lastError = res.error ?? "upsert_failed"
+      lastError = formatSupabaseClerkError(res.error ?? "upsert_failed")
     }
   }
 

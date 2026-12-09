@@ -73,10 +73,14 @@ export function CarTripMapFullscreen({ trip, open, onClose }: Props) {
             </p>
             {live ? (
               <dl className="mt-2 grid grid-cols-2 gap-2">
-                <LiveStat label="Speed" value={`${Math.round(live.speed_kmh)} km/h`} accent />
-                <LiveStat label="RPM" value={Math.round(live.rpm).toLocaleString()} />
-                <LiveStat label="Coolant" value={`${live.coolant_c} °C`} />
-                <LiveStat label="Load" value={`${live.load_pct}%`} />
+                <LiveStat
+                  label="Speed"
+                  value={live.speed_kmh != null ? `${Math.round(live.speed_kmh)} km/h` : "—"}
+                  accent
+                />
+                <LiveStat label="RPM" value={live.rpm != null ? Math.round(live.rpm).toLocaleString() : "—"} />
+                <LiveStat label="Coolant" value={live.coolant_c != null ? `${live.coolant_c} °C` : "—"} />
+                <LiveStat label="Load" value={live.load_pct != null ? `${live.load_pct}%` : "—"} />
                 {live.throttle_pct != null ? (
                   <LiveStat label="Throttle" value={`${live.throttle_pct}%`} className="col-span-2" />
                 ) : null}

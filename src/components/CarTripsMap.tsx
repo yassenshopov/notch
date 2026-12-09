@@ -3,11 +3,7 @@ import L from "leaflet"
 import { CircleMarker, MapContainer, Polyline, TileLayer, useMap } from "react-leaflet"
 import type { LatLngExpression } from "leaflet"
 import type { CarTrip } from "../lib/car-mock"
-import {
-  CAR_SOFIA_HOME,
-  CAR_SOFIA_MAP_CENTER,
-  routesForTrips,
-} from "../lib/car-sofia-routes"
+import { CAR_SOFIA_MAP_CENTER, routesForTrips } from "../lib/car-sofia-routes"
 import { stravaLeafletInteraction } from "../lib/strava-map-tiles"
 import { useStravaMapTiles } from "../hooks/useStravaMapTiles"
 import { cn } from "../lib/utils"
@@ -48,7 +44,7 @@ export function CarTripsMap({ trips, activeTripId, onlyTripId, className, height
   const routes = useMemo(() => routesForTrips(tripList), [tripList])
 
   const allPositions = useMemo(() => {
-    const pts: LatLngExpression[] = [CAR_SOFIA_HOME]
+    const pts: LatLngExpression[] = []
     for (const r of routes) {
       for (const p of r.path) pts.push(p)
     }
@@ -91,16 +87,6 @@ export function CarTripsMap({ trips, activeTripId, onlyTripId, className, height
             />
           )
         })}
-        <CircleMarker
-          center={CAR_SOFIA_HOME}
-          radius={7}
-          pathOptions={{
-            color: "#0a0a0a",
-            fillColor: "#0a0a0a",
-            fillOpacity: 1,
-            weight: 2,
-          }}
-        />
         {routes.map((route) => (
           <CircleMarker
             key={`${route.tripId}-dest`}

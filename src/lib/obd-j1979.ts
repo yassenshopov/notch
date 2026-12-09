@@ -1,6 +1,6 @@
 /** SAE J1979 decoders for Notch Garage — mirrors scripts/obd_lib/decoder.py */
 
-export const OBD_DECODER_VERSION = "0.3.0"
+export const OBD_DECODER_VERSION = "0.4.0"
 
 export type ReadinessMonitorState = "supported" | "complete" | "incomplete" | "unsupported" | "unknown"
 
@@ -131,6 +131,7 @@ export function decodePctA(a: number): number {
   return (a * 100) / 255
 }
 
+/** SAE J1979 fuel trim percent: (A − 128) × 100 / 128. Byte 0x80 is 0%, byte 0xA0 is +25%. */
 export function decodeTrimA(a: number): number {
   return ((a - 128) * 100) / 128
 }

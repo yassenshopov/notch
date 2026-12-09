@@ -1,7 +1,9 @@
 import { lazy, Suspense, useMemo, useState } from "react"
 import { Maximize2 } from "lucide-react"
+import { CarTripDownloadButton } from "./CarTripDownloadButton"
 import type { CarTrip } from "../lib/car-mock"
 import { telemetrySeriesFromSamples, telemetryTableRows } from "../lib/car-obd-telemetry"
+import type { ObdTripAnalytics } from "../lib/car-obd-schema"
 import { cn, formatShortDate } from "../lib/utils"
 import { MetricChart } from "./MetricChart"
 
@@ -39,6 +41,11 @@ export function CarTripJourneyPanel({
     <div className="space-y-4">
       <div className={cn(cardShell, "p-3.5")}>
         <TripHeader trip={trip} />
+        {trip.obdRecord?.analytics ? <ObdAnalyticsSummary analytics={trip.obdRecord.analytics} /> : null}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <CarTripDownloadButton trip={trip} />
+          <CarTripDownloadButton trip={trip} format="json" label="Download JSON" />
+        </div>
         {showMap ? (
           <>
             <div className="relative">
@@ -99,10 +106,14 @@ export function CarTripJourneyPanel({
 
           {showSampleTable ? (
           <section className={cn(cardShell, "overflow-hidden")}>
-            <div className="border-b border-black/[0.06] px-3 py-2 dark:border-white/8">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] px-3 py-2 dark:border-white/8">
               <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-black/40 dark:text-white/40">
                 OBD samples · {tableRows.length} rows
               </p>
+              <div className="flex flex-wrap gap-1.5">
+                <CarTripDownloadButton trip={trip} label="Export CSV" className="!py-1 !text-[11px]" />
+                <CarTripDownloadButton trip={trip} format="json" label="JSON" className="!py-1 !text-[11px]" />
+              </div>
             </div>
             <div className="max-h-56 overflow-auto">
               <table className="w-full text-left text-[11px] tabular-nums">
@@ -134,7 +145,10 @@ export function CarTripJourneyPanel({
           ) : null}
         </>
       ) : (
-        <p className="text-[13px] text-black/45 dark:text-white/45">No time-series telemetry for this journey yet.</p>
+        <section className={cn(cardShell, "flex flex-wrap items-center justify-between gap-3 p-3.5")}>
+          <p className="text-[13px] text-black/45 dark:text-white/45">No time-series telemetry for this journey yet.</p>
+          <CarTripDownloadButton trip={trip} label="Download CSV" />
+        </section>
       )}
     </div>
   )
@@ -142,6 +156,37 @@ export function CarTripJourneyPanel({
 
 const cardShell =
   "rounded-xl border border-black/[0.06] bg-black/[0.02] dark:border-white/8 dark:bg-white/[0.02]"
+
+function ObdAnalyticsSummary({ analytics }: { analytics: ObdTripAnalytics }) {
+  const w = analytics.warmIdle
+  const d = analytics.durations_s
+  const f = analytics.fuelEstimate
+  return (
+    <section className={cn(cardShell, "grid gap-2 p-3 text-[11px] sm:grid-cols-2")}>
+      <p className="col-span-full text-[10px] font-semibold uppercase tracking-[0.12em] text-black/40 dark:text-white/40">
+        Post-trip OBD analytics
+      </p>
+      {w ? (
+        <p>
+          Warm idle ({w.sampleCount} samples): STFT {w.stftMean?.toFixed(1) ?? "—"}% · LTFT{" "}
+          {w.ltftMean?.toFixed(1) ?? "—"}% · {w.voltageMean?.toFixed(2) ?? "—"} V
+        </p>
+      ) : null}
+      {d ? (
+        <p>
+          Time: drive {d.driving}s · idle {d.idle}s · parked {d.parkedDiagnostic}s
+        </p>
+      ) : null}
+      {f?.status === "estimated" ? (
+        <p className="col-span-full">
+          Fuel (MAF, {f.quality ?? "estimated"}): ~{f.litersTrip ?? "—"} L · ~{f.lphMean ?? f.lphIdle ?? "—"} L/h
+          {typeof f.freshSampleCount === "number" ? ` · ${f.freshSampleCount} fresh MAF` : ""}
+          {f.assumptions?.[0] ? ` — ${f.assumptions[0]}` : ""}
+        </p>
+      ) : null}
+    </section>
+  )
+}
 
 function TripHeader({ trip }: { trip: CarTrip }) {
   return (

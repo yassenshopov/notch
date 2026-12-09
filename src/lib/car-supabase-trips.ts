@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { CarTrip } from "./car-mock"
 import type { StoredCarTrip } from "./car-trip-store"
+import { formatSupabaseClerkError } from "./clerk-supabase"
 
 export function sanitizeTripForUpload(trip: StoredCarTrip) {
   return {
@@ -17,6 +18,7 @@ export function sanitizeTripForUpload(trip: StoredCarTrip) {
     peakRpm: trip.peakRpm,
     route: trip.route,
     telemetry: trip.telemetry,
+    obdRecord: trip.obdRecord,
     gpsPath: trip.gpsPath,
   }
 }
@@ -43,7 +45,7 @@ export async function listCarTripsFromSupabase(
     .limit(limit)
 
   if (error) {
-    return { trips: [], error: error.message }
+    return { trips: [], error: formatSupabaseClerkError(error.message) }
   }
 
   const trips = (data ?? [])
@@ -72,6 +74,6 @@ export async function upsertCarTripToSupabase(
     { onConflict: "clerk_user_id,vehicle_id,trip_id" },
   )
 
-  if (error) return { ok: false, error: error.message }
+  if (error) return { ok: false, error: formatSupabaseClerkError(error.message) }
   return { ok: true }
 }

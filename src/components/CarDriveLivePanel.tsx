@@ -18,7 +18,10 @@ function formatElapsed(sec: number) {
 }
 
 export function CarDriveLivePanel({ className }: Props) {
-  const { active, latest, sampleCount, elapsedSec } = useDriveLive()
+  const { active, latest, sampleCount, elapsedSec, phase } = useDriveLive()
+
+  const fmt = (v: number | null | undefined, digits = 0) =>
+    v == null || !Number.isFinite(v) ? "—" : digits ? v.toFixed(digits) : `${Math.round(v)}`
 
   if (!active) return null
 
@@ -38,7 +41,7 @@ export function CarDriveLivePanel({ className }: Props) {
             <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
           </span>
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-800/80 dark:text-emerald-200/90">
-            Recording drive
+            Recording drive{phase ? ` · ${phase.replace(/_/g, " ")}` : ""}
           </p>
         </div>
         <p className="text-[11px] tabular-nums text-black/45 dark:text-white/45">
@@ -48,10 +51,12 @@ export function CarDriveLivePanel({ className }: Props) {
 
       {latest ? (
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <LiveStat label="Speed" value={`${Math.round(latest.speed_kmh)}`} unit="km/h" />
-          <LiveStat label="RPM" value={`${Math.round(latest.rpm)}`} unit="" />
-          <LiveStat label="Coolant" value={`${Math.round(latest.coolant_c)}`} unit="°C" />
-          <LiveStat label="Load" value={`${latest.load_pct.toFixed(1)}`} unit="%" />
+          <LiveStat label="Speed" value={fmt(latest.speed_kmh)} unit="km/h" />
+          <LiveStat label="RPM" value={fmt(latest.rpm)} unit="" />
+          <LiveStat label="Coolant" value={fmt(latest.coolant_c)} unit="°C" />
+          <LiveStat label="Load" value={fmt(latest.load_pct, 1)} unit="%" />
+          <LiveStat label="STFT" value={fmt(latest.stft_pct, 1)} unit="%" />
+          <LiveStat label="Voltage" value={fmt(latest.voltage_v, 2)} unit="V" />
           <LiveStat
             label="Throttle"
             value={latest.throttle_pct != null ? latest.throttle_pct.toFixed(1) : "—"}
@@ -88,7 +93,7 @@ export function CarDriveLivePanel({ className }: Props) {
 
       <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-black/40 dark:text-white/40">
         <Radio className="mt-0.5 size-3 shrink-0" strokeWidth={2} />
-        Values refresh from the logger (~2 Hz). GPS is stamped on each sample while the drive service runs.
+        Adaptive PID polling (fast/medium/slow tiers). Missing readings show as —, never as zero.
       </p>
     </section>
   )

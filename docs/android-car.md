@@ -31,7 +31,7 @@ On first drive:
 
 1. Open **Car → Travel**.
 2. **Pair / connect** (uses bonded device whose name contains `Vlink`, or first bonded device).
-3. **Start drive** — native foreground service polls OBD ~2 Hz (RPM/speed; coolant/load/throttle ~5 s) and GPS in the service (~400 ms / 2 m path; each OBD row gets lat/lng).
+3. **Start drive** — native foreground service runs **adaptive PID polling** (fast/medium/slow tiers, capability discovery from `0100`–`01E0` bitmaps, nullable readings). GPS in the service (~400 ms / 2 m path; each OBD row gets lat/lng). End-of-trip **JSON** export includes per-PID timestamps, DTC bookends (when captured on web fallback), and analytics.
 4. **End & save** — trip stored in Capacitor Preferences and queued for sync.
 
 New trips appear in journey history (merged with desktop session data for the Mazda 6).

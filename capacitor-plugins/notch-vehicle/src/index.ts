@@ -22,14 +22,21 @@ export interface NotchVehiclePlugin {
   stopDriveLogging(): Promise<{
     path: string
     gpsPath?: [number, number][]
+    obdRecord?: unknown
     samples?: Array<{
       t_s: number
       iso: string
-      speed_kmh: number
-      rpm: number
-      coolant_c: number
-      load_pct: number
+      phase?: string
+      speed_kmh: number | null
+      rpm: number | null
+      coolant_c: number | null
+      load_pct: number | null
       throttle_pct: number | null
+      stft_pct?: number | null
+      ltft_pct?: number | null
+      maf_gs?: number | null
+      voltage_v?: number | null
+      pedal_d_pct?: number | null
       lat?: number
       lng?: number
       accuracy_m?: number

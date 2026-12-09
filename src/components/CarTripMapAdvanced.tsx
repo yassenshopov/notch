@@ -114,7 +114,13 @@ export function CarTripMapAdvanced({
     [path, samples],
   )
 
-  const maxSpeed = trip.peakSpeedKmh ?? Math.max(10, ...samples.map((s) => s.speed_kmh), 50)
+  const maxSpeed =
+    trip.peakSpeedKmh ??
+    Math.max(
+      10,
+      ...samples.map((s) => s.speed_kmh).filter((v): v is number => v != null),
+      50,
+    )
   const speedSegments = useMemo(
     () =>
       samples.length > 0
