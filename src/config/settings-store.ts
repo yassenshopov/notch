@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from "react"
 import { defaultSettings, type AppSettings } from "./settings"
+import { isMobileNotch } from "../lib/platform/runtime"
+import {
+  clearPersistedMobileSettings,
+  loadPersistedMobileSettings,
+  persistMobileSettings,
+} from "../lib/platform/mobile-settings"
 
 type Listener = () => void
 
@@ -49,7 +55,9 @@ export async function hydrateSettings() {
   if (hydrated) return current
   hydrated = true
   try {
-    const saved = (await window.notch?.settings?.get()) ?? {}
+    const saved = isMobileNotch()
+      ? await loadPersistedMobileSettings()
+      : ((await window.notch?.settings?.get()) ?? {})
     current = deepMerge(structuredClone(defaultSettings), saved as Partial<AppSettings>)
     if (current.pi?.sshHost === "pi-home") {
       current.pi = { ...current.pi, sshHost: "pi" }
@@ -67,9 +75,13 @@ export async function updateSettings(patch: Partial<AppSettings>) {
   current = deepMerge(current, patch)
   emit()
   try {
-    const saved = (await window.notch?.settings?.set(patch)) ?? {}
-    current = deepMerge(current, saved as Partial<AppSettings>)
-    emit()
+    if (isMobileNotch()) {
+      await persistMobileSettings(current)
+    } else {
+      const saved = (await window.notch?.settings?.set(patch)) ?? {}
+      current = deepMerge(current, saved as Partial<AppSettings>)
+      emit()
+    }
   } catch {
     // keep in-memory even if persist fails
   }
@@ -80,7 +92,11 @@ export async function resetSettings() {
   current = structuredClone(defaultSettings)
   emit()
   try {
-    await window.notch?.settings?.reset()
+    if (isMobileNotch()) {
+      await clearPersistedMobileSettings()
+    } else {
+      await window.notch?.settings?.reset()
+    }
   } catch {
     // ignore
   }

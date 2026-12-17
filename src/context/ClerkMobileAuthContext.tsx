@@ -1,4 +1,4 @@
-import { SignIn, SignUp, useAuth } from "@clerk/react"
+import { SignIn, SignUp, useAuth } from "../lib/clerk-ui"
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { isClerkConfigured } from "../lib/clerk-config"
 import { cn } from "../lib/utils"

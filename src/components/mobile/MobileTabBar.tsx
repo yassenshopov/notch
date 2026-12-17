@@ -1,4 +1,6 @@
 import type { NotchPanel } from "../../lib/panel-routing"
+import { panelLabel } from "../../lib/panel-routing"
+import { PanelNavIcon } from "../PanelNavIcon"
 import { cn } from "../../lib/utils"
 
 export const MOBILE_PRIMARY_PANELS: NotchPanel[] = [
@@ -10,15 +12,6 @@ export const MOBILE_PRIMARY_PANELS: NotchPanel[] = [
   "settings",
 ]
 
-const LABELS: Partial<Record<NotchPanel, string>> = {
-  overview: "Overview",
-  car: "Car",
-  weather: "Weather",
-  spotify: "Spotify",
-  calendar: "Calendar",
-  settings: "Settings",
-}
-
 type Props = {
   active: NotchPanel
   panels: NotchPanel[]
@@ -28,24 +21,32 @@ type Props = {
 export function MobileTabBar({ active, panels, onSelect }: Props) {
   return (
     <nav
-      className="shrink-0 border-t border-white/10 bg-black/80 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1"
+      className="shrink-0 border-t border-white/10 bg-[#0a0a0a]/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-md"
       aria-label="Primary"
     >
       <ul className="flex justify-between gap-0.5">
-        {panels.map((p) => (
-          <li key={p} className="min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={() => onSelect(p)}
-              className={cn(
-                "w-full rounded-lg px-1 py-2 text-[10px] font-medium",
-                active === p ? "bg-white/15 text-white" : "text-white/50",
-              )}
-            >
-              {LABELS[p] ?? p}
-            </button>
-          </li>
-        ))}
+        {panels.map((p) => {
+          const selected = active === p
+          const label = p === "overview" ? "Today" : panelLabel(p)
+          return (
+            <li key={p} className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => onSelect(p)}
+                aria-current={selected ? "page" : undefined}
+                className={cn(
+                  "flex w-full min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5",
+                  selected ? "bg-white/12 text-white" : "text-white/45 active:bg-white/6",
+                )}
+              >
+                <PanelNavIcon panel={p} className="size-[22px]" />
+                <span className="w-full truncate text-center text-[10px] font-medium leading-tight">
+                  {label}
+                </span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
     </nav>
   )
