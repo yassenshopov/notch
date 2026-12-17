@@ -1,13 +1,16 @@
 import type { ElmTransceive } from "./obd-el"
 import type {
   CarObdJourneyRecord,
+  FuelSystemRawSample,
   ObdCapabilityEntry,
   ObdPidValue,
   ObdTelemetryFrame,
   StftRawSample,
+  WidebandRawSample,
 } from "./car-obd-schema"
 import { emptyJourneyRecord } from "./car-obd-schema"
-import { decodeMode01Pid } from "./car-obd-decode"
+import { computePidAcquisitionStats, type PidScheduleSample } from "./car-obd-acquisition"
+import { decodeFuelSystemByte, decodeMode01Pid } from "./car-obd-decode"
 import { probeQualityFromDecode } from "./car-obd-capability"
 import { parseMode01Response } from "./car-obd-response"
 import {
@@ -25,6 +28,8 @@ import { captureDtcSnapshot, captureFreezeFrames } from "./car-obd-dtc"
 
 const DIAGNOSTIC_CAP = 400
 const STFT_RAW_CAP = 250
+const FUEL_RAW_CAP = 250
+const WB_RAW_CAP = 120
 
 type PollState = {
   pidState: Record<string, PidScheduleState>
@@ -35,6 +40,11 @@ type PollState = {
   coolantFramingNoted: boolean
 }
 
+export type ObdRecorderOptions = {
+  /** When true, low-speed engine-on time is classified as parked_diagnostic instead of stationary. */
+  manualParkedDiagnostic?: boolean
+}
+
 export type ObdRecorderSession = {
   record: CarObdJourneyRecord
   t0: number
@@ -43,10 +53,12 @@ export type ObdRecorderSession = {
   prevPhase: import("./car-obd-schema").JourneyPhase
   targetPeriodMs: number
   loopSamples: number[]
+  manualParkedDiagnostic: boolean
+  pidSuccesses: PidScheduleSample[]
 }
 
 async function configureAdapter(elm: ElmTransceive) {
-  for (const command of ["ATE0", "ATL0", "ATS1", "ATH0"]) {
+  for (const command of ["ATE0", "ATL0", "ATS1", "ATH1"]) {
     try {
       await elm(command, 500)
     } catch {
@@ -58,6 +70,7 @@ async function configureAdapter(elm: ElmTransceive) {
 export async function startObdRecorderSession(
   registry: import("./car-obd-schema").ObdCapabilityRegistry,
   elm: ElmTransceive,
+  options: ObdRecorderOptions = {},
 ): Promise<ObdRecorderSession> {
   await configureAdapter(elm)
   const record = emptyJourneyRecord(registry.vehicleId, registry)
@@ -82,6 +95,8 @@ export async function startObdRecorderSession(
     prevPhase: "unknown",
     targetPeriodMs: SNAPSHOT_INTERVAL_MS,
     loopSamples: [],
+    manualParkedDiagnostic: options.manualParkedDiagnostic === true,
+    pidSuccesses: [],
   }
 }
 
@@ -95,6 +110,12 @@ export async function finishObdRecorderSession(
   }
   session.record.dtcSnapshots.end = end
   attachFailureRates(session)
+  session.record.pidAcquisition = computePidAcquisitionStats(
+    session.record.capabilityRegistry.supported,
+    session.pidSuccesses,
+    session.record.frames,
+    Date.now() - session.t0,
+  )
 
   const loops = session.loopSamples
   session.record.throughput = {
@@ -152,6 +173,7 @@ async function acquirePid(session: ObdRecorderSession, elm: ElmTransceive, entry
   const failed = quality !== "valid"
   trackFailure(session, entry.pid, failed)
   state.consecutiveFailures = failed ? state.consecutiveFailures + 1 : 0
+  if (!failed) state.lastSuccessAt = now
   state.nextDueAt = now + backoffIntervalMs(baseIntervalMs(entry.pid, entry.tier), state.consecutiveFailures)
   session.poll.pidState[key] = state
 
@@ -188,7 +210,22 @@ async function acquirePid(session: ObdRecorderSession, elm: ElmTransceive, entry
     return
   }
 
+  if (parsed.alternateResponses?.length) {
+    pushDiagnostic(session, {
+      at: new Date(now).toISOString(),
+      t_s,
+      kind: "request_error",
+      pid: entry.pid,
+      command: entry.pid,
+      latencyMs,
+      raw: raw.slice(0, 500) || undefined,
+      detail: `multi_ecu:${parsed.alternateResponses.length}`,
+    })
+  }
+
+  session.pidSuccesses.push({ pid: entry.pid, tier: entry.tier, successAt: now })
   const sampledAt = new Date(reqAt).toISOString()
+  const keepRaw = hex === "06" || hex === "03" || hex === "34"
   for (const dec of decodeMode01Pid(hex, parsed.payload)) {
     const row: ObdPidValue = {
       pid: entry.pid,
@@ -198,9 +235,44 @@ async function acquirePid(session: ObdRecorderSession, elm: ElmTransceive, entry
       sampledAt,
       quality: "valid",
       latencyMs,
-      raw: hex === "06" ? raw.slice(0, 500) : undefined,
+      raw: keepRaw ? raw.slice(0, 500) : undefined,
+      responderId: parsed.responderId,
     }
     session.poll.lastValue[dec.signal] = row
+  }
+
+  if (hex === "03" && parsed.payload.length >= 2) {
+    const list = session.record.fuelSystemRawVerification ?? []
+    if (list.length < FUEL_RAW_CAP) {
+      const sample: FuelSystemRawSample = {
+        at: sampledAt,
+        raw: raw.slice(0, 500),
+        bank1Byte: parsed.payload[0],
+        bank2Byte: parsed.payload[1],
+        bank1Status: decodeFuelSystemByte(parsed.payload[0]),
+        bank2Status: decodeFuelSystemByte(parsed.payload[1]),
+        responderId: parsed.responderId,
+      }
+      list.push(sample)
+      session.record.fuelSystemRawVerification = list
+    }
+  }
+
+  if (hex === "34" && parsed.payload.length >= 2) {
+    const list = session.record.widebandRawVerification ?? []
+    if (list.length < WB_RAW_CAP) {
+      const meas = decodeMode01Pid(hex, parsed.payload).find((d) => d.signal === "wb_34_meas_equiv_ratio")
+      const sample: WidebandRawSample = {
+        at: sampledAt,
+        raw: raw.slice(0, 500),
+        pid: entry.pid,
+        payloadHex: parsed.payload.map((x) => x.toString(16).padStart(2, "0")).join(" "),
+        measEquivRatio: typeof meas?.value === "number" ? meas.value : null,
+        responderId: parsed.responderId,
+      }
+      list.push(sample)
+      session.record.widebandRawVerification = list
+    }
   }
 
   if (hex === "06") {
@@ -257,6 +329,7 @@ export async function obdRecorderTick(
     prevRpm: session.prevRpm,
     elapsed_s: t_s,
     prevPhase: session.prevPhase,
+    manualParkedDiagnostic: session.manualParkedDiagnostic,
   })
   session.prevPhase = phase
   session.prevRpm = rpm

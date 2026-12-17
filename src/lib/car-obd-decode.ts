@@ -11,12 +11,45 @@ export type DecodedSignal = {
   unit?: string
 }
 
+/** SAE J1979 PID 01 03 — enumerated system types (not a bit mask). */
 const FUEL_STATUS: Record<number, string> = {
+  0: "unused",
   1: "OL-not-all-conditions",
   2: "CL-O2-feedback",
   4: "OL-drive-conditions",
   8: "OL-fault",
   16: "CL-fault",
+}
+
+export function decodeFuelSystemByte(byte: number): string {
+  return FUEL_STATUS[byte] ?? `0x${byte.toString(16).padStart(2, "0")}`
+}
+
+function decodeWidebandEquivRatio(a: number, b: number): number {
+  return Math.round(((a * 256 + b) / 32768) * 10000) / 10000
+}
+
+function widebandSignals(pid: string, payload: number[]): DecodedSignal[] {
+  const a = payload[0] ?? 0
+  const b = payload[1] ?? 0
+  const ratio = payload.length >= 2 ? decodeWidebandEquivRatio(a, b) : null
+  const out: DecodedSignal[] = [
+    {
+      signal: `wb_${pid}_meas_equiv_ratio`,
+      value: ratio,
+      unit: "λ",
+    },
+    // Legacy alias — same measured λ from upstream wideband PID bytes A/B.
+    { signal: `wb_${pid}_lambda`, value: ratio },
+  ]
+  if (payload.length >= 4) {
+    out.push({
+      signal: `wb_${pid}_current_ma`,
+      value: Math.round((((payload[2] * 256 + payload[3]) / 256) - 128) * 10) / 10,
+      unit: "mA",
+    })
+  }
+  return out
 }
 
 export function decodeMode01Pid(pidHex: string, payload: number[]): DecodedSignal[] {
@@ -30,8 +63,8 @@ export function decodeMode01Pid(pidHex: string, payload: number[]): DecodedSigna
     case "03":
       return payload.length >= 2
         ? [
-            { signal: "fuelSystemBank1", value: FUEL_STATUS[payload[0]] ?? `0x${payload[0].toString(16)}` },
-            { signal: "fuelSystemBank2", value: FUEL_STATUS[payload[1]] ?? `0x${payload[1].toString(16)}` },
+            { signal: "fuelSystemBank1", value: decodeFuelSystemByte(payload[0]) },
+            { signal: "fuelSystemBank2", value: decodeFuelSystemByte(payload[1]) },
           ]
         : [{ signal: "fuelSystemBank1", value: null }]
     case "04":
@@ -114,14 +147,8 @@ export function decodeMode01Pid(pidHex: string, payload: number[]): DecodedSigna
         }
         return out
       }
-      if (
-        (pid >= "24" && pid <= "2B") ||
-        (pid >= "34" && pid <= "3B")
-      ) {
-        return [
-          { signal: `wb_${pid}_lambda`, value: payload.length >= 2 ? Math.round(((a * 256 + b) / 32768) * 10000) / 10000 : null },
-          { signal: `wb_${pid}_trim`, value: payload.length >= 3 ? Math.round(decodeTrimA(payload[2]) * 10) / 10 : null, unit: "%" },
-        ]
+      if ((pid >= "24" && pid <= "2B") || (pid >= "34" && pid <= "3B")) {
+        return widebandSignals(pid, payload)
       }
       return [{ signal: `pid_${pid}_raw`, value: payload.map((x) => x.toString(16).padStart(2, "0")).join(" ") }]
   }

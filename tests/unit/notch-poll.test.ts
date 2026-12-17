@@ -27,4 +27,10 @@ describe("notchIntegrationPolls", () => {
     const polls = notchIntegrationPolls("collapsed", "weather", makeSettings())
     expect(polls.cursorPoll).toBe(false)
   })
+
+  it("enables overview polls on mobile expanded overview", () => {
+    const polls = notchIntegrationPolls("expanded", "overview", makeSettings())
+    expect(polls.overviewPoll).toBe(true)
+    expect(polls.calendarPoll).toBe(true)
+  })
 })

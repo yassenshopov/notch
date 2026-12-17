@@ -19,6 +19,8 @@ export type JourneyPhase =
   | "cranking"
   | "startup"
   | "normal_driving"
+  /** Engine on, little/no motion — ordinary stop (not a user-started diagnostic session). */
+  | "stationary"
   | "parked_diagnostic"
   | "engine_shutdown"
   | "unknown"
@@ -32,6 +34,7 @@ export type ObdPidValue = {
   quality: ObdSignalQuality
   latencyMs?: number
   raw?: string
+  responderId?: string | null
 }
 
 export type ObdCapabilityEntry = {
@@ -149,7 +152,14 @@ export type ObdTripAnalytics = {
     /** Share of the trip span covered by integrated fresh MAF intervals, 0–1. */
     coverage: number | null
   }
-  durations_s?: { driving: number; idle: number; parkedDiagnostic: number; cranking: number }
+  durations_s?: {
+    driving: number
+    idle: number
+    stationary: number
+    parkedDiagnostic: number
+    cranking: number
+    ignitionOn: number
+  }
   loadDistribution?: { buckets: Record<string, number> }
   sensorFailureRates?: Record<string, { attempts: number; failures: number; rate: number | null }>
   baselineDeviation?: Record<string, { current: number | null; baseline: number | null; delta: number | null }>
@@ -160,6 +170,13 @@ export type ObdTripAnalytics = {
     note: string
   }
   idleByGear?: Record<string, { sampleCount: number; rpmMean: number | null }>
+  pidAcquisition?: ObdPidAcquisitionStats
+  distance?: {
+    gpsPathKm: number | null
+    obdSpeedKm: number | null
+    deltaKm: number | null
+    note: string
+  }
 }
 
 /** Temporary: successful raw `41 06` responses so STFT percent can be checked against the data byte. */
@@ -169,6 +186,42 @@ export type StftRawSample = {
   dataByte: number
   decodedPct: number
 }
+
+export type FuelSystemRawSample = {
+  at: string
+  raw: string
+  bank1Byte: number
+  bank2Byte: number
+  bank1Status: string
+  bank2Status: string
+  responderId?: string | null
+}
+
+export type WidebandRawSample = {
+  at: string
+  raw: string
+  pid: string
+  payloadHex: string
+  measEquivRatio: number | null
+  responderId?: string | null
+}
+
+export type ObdPidAcquisitionStats = Record<
+  string,
+  {
+    pid: string
+    label?: string
+    tier: ObdPollTier
+    successCount: number
+    targetIntervalMs: number
+    maxIntervalMs: number
+    freshnessMs: number
+    distinctSamples: number
+    meanIntervalMs: number | null
+    maxAgeMs: number | null
+    freshnessCoverage: number | null
+  }
+>
 
 export type CarObdJourneyRecord = {
   schemaVersion: typeof OBD_JOURNEY_SCHEMA_VERSION
@@ -180,6 +233,9 @@ export type CarObdJourneyRecord = {
   diagnostics: ObdDiagnosticEvent[]
   /** Capped raw STFT captures for independent verification. Remove once trim bytes are confirmed on a drive. */
   stftRawVerification?: StftRawSample[]
+  fuelSystemRawVerification?: FuelSystemRawSample[]
+  widebandRawVerification?: WidebandRawSample[]
+  pidAcquisition?: ObdPidAcquisitionStats
   throughput?: ObdThroughputStats
   manufacturerParams?: {
     status: "not_probed"

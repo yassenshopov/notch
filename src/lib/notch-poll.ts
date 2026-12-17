@@ -20,7 +20,7 @@ export function notchIntegrationPolls(
   activePanel: NotchPanel,
   settings: AppSettings,
 ) {
-  const overviewPoll = mode === "desktop" && activePanel === "overview"
+  const overviewPoll = activePanel === "overview" && mode !== "collapsed"
   const faces = settings.island.faces
 
   const calendarPoll =

@@ -28,11 +28,11 @@ function frame(t_s: number, signals: Record<string, ObdPidValue>): ObdTelemetryF
 function journey(frames: ObdTelemetryFrame[]): CarObdJourneyRecord {
   return {
     schemaVersion: "1.0.0",
-    decoderVersion: "0.4.0",
+    decoderVersion: "0.4.1",
     capabilityRegistry: {
       vehicleId: "mazda6",
       discoveredAt: "2026-12-09T00:00:00.000Z",
-      decoderVersion: "0.4.0",
+      decoderVersion: "0.4.1",
       bitmapBases: [],
       supported: [],
       unsupportedExplicit: [],
@@ -68,6 +68,12 @@ describe("ELM response matching", () => {
   it("keeps the standard headed form 7E8 03 41 05 5A", () => {
     const parsed = parseMode01Response("7E8 03 41 05 5A\r>", "05")
     expect(parsed).toMatchObject({ quality: "valid", responderId: "7E8", payload: [0x5a] })
+  })
+
+  it("prefers PCM 7E8 over TCM 7E9 for engine PIDs", () => {
+    const parsed = parseMode01Response("7E9 03 41 05 10\r\n7E8 03 41 05 5A\r>", "05")
+    expect(parsed).toMatchObject({ quality: "valid", responderId: "7E8", payload: [0x5a] })
+    expect(parsed.alternateResponses?.length).toBeGreaterThan(0)
   })
 
   it("rejects a response for a different PID instead of decoding it as the request", () => {
@@ -106,6 +112,24 @@ describe("oxygen and fuel system decode", () => {
       signal: "fuelSystemBank1",
       value: "CL-O2-feedback",
     })
+    expect(decodeMode01Pid("03", [0x04, 0x00])[0]).toMatchObject({
+      signal: "fuelSystemBank1",
+      value: "OL-drive-conditions",
+    })
+    expect(decodeMode01Pid("03", [0x02, 0x00])[1]).toMatchObject({
+      signal: "fuelSystemBank2",
+      value: "unused",
+    })
+  })
+
+  it("decodes wideband measured lambda separately from commanded ratio PID 44", () => {
+    expect(decodeMode01Pid("34", [0xff, 0xff, 0x86, 0x60])[0]).toMatchObject({
+      signal: "wb_34_meas_equiv_ratio",
+      value: 2,
+    })
+    expect(decodeMode01Pid("44", [0x80, 0x00])[0]).toMatchObject({
+      signal: "cmd_equiv_ratio",
+    })
   })
 })
 
@@ -113,6 +137,15 @@ describe("per-PID schedule", () => {
   it("asks for RPM before a non-priority PID when both are due", () => {
     const entries = [capabilityEntryForPid("0114", "slow"), capabilityEntryForPid("010C", "fast")]
     expect(selectNextPid(entries, {}, 0)?.pid).toBe("010C")
+  })
+
+  it("forces a starved slow PID ahead of routine priority traffic", () => {
+    const entries = [capabilityEntryForPid("010C", "fast"), capabilityEntryForPid("010B", "medium")]
+    const state = {
+      "010C": { nextDueAt: 0, consecutiveFailures: 0, lastSuccessAt: 19_500 },
+      "010B": { nextDueAt: 0, consecutiveFailures: 0, lastSuccessAt: 0 },
+    }
+    expect(selectNextPid(entries, state, 20_000)?.pid).toBe("010B")
   })
 
   it("backs off only after repeated failures and caps the wait", () => {
@@ -132,7 +165,7 @@ describe("recorder acquisition", () => {
         case "ATE0":
         case "ATL0":
         case "ATS1":
-        case "ATH0":
+        case "ATH1":
           return "OK\r>"
         case "03":
           return "43 00\r>"
@@ -160,7 +193,7 @@ describe("recorder acquisition", () => {
     const registry = {
       vehicleId: "mazda6",
       discoveredAt: "2026-12-09T00:00:00.000Z",
-      decoderVersion: "0.4.0",
+      decoderVersion: "0.4.1",
       bitmapBases: ["00"],
       supported: [
         capabilityEntryForPid("0114", "slow"),
@@ -173,7 +206,7 @@ describe("recorder acquisition", () => {
     }
     const session = await startObdRecorderSession(registry, elm)
     const setup = commands.length
-    expect(commands.slice(0, 4)).toEqual(["ATE0", "ATL0", "ATS1", "ATH0"])
+    expect(commands.slice(0, 4)).toEqual(["ATE0", "ATL0", "ATS1", "ATH1"])
     expect(commands.slice(4, 8)).toEqual(["03", "07", "0A", "0101"])
 
     const t0 = session.t0
@@ -184,14 +217,14 @@ describe("recorder acquisition", () => {
 
     await obdRecorderTick(session, elm, undefined, t0 + 50)
     await obdRecorderTick(session, elm, undefined, t0 + 100)
-    expect(commands.slice(setup, setup + 3)).toEqual(["010C", "010D", "0105"])
+    expect(commands.slice(setup, setup + 3)).toEqual(["010C", "010D", "0106"])
     expect(session.record.frames).toHaveLength(1)
     expect(session.record.diagnostics.some((event) => event.pid === "0105" && event.detail === "malformed")).toBe(false)
-    expect(session.record.diagnostics.some((event) => event.detail === "command_echo")).toBe(true)
 
     for (let t = 150; t <= 2000; t += 50) {
       await obdRecorderTick(session, elm, undefined, t0 + t)
     }
+    expect(session.record.diagnostics.some((event) => event.detail === "command_echo")).toBe(true)
     const pidCommands = commands.slice(setup)
     expect(session.record.frames.length).toBeLessThan(pidCommands.length / 4)
     expect(session.record.frames.length).toBeGreaterThanOrEqual(3)
@@ -213,7 +246,7 @@ describe("recorder acquisition", () => {
         rpmOk = false
         return "41 0C 0C 9C\r>"
       }
-      if (["ATE0", "ATL0", "ATS1", "ATH0"].includes(command)) return "OK\r>"
+      if (["ATE0", "ATL0", "ATS1", "ATH1"].includes(command)) return "OK\r>"
       if (command === "03") return "43 00\r>"
       return command === "07" ? "NO DATA\r>" : ""
     }
@@ -221,7 +254,7 @@ describe("recorder acquisition", () => {
       {
         vehicleId: "mazda6",
         discoveredAt: "2026-12-09T00:00:00.000Z",
-        decoderVersion: "0.4.0",
+        decoderVersion: "0.4.1",
         bitmapBases: [],
         supported: [capabilityEntryForPid("010C", "fast")],
         unsupportedExplicit: [],
@@ -316,7 +349,8 @@ describe("cold/warm and DTC modes", () => {
   it("classifies missing coolant as unknown", () => {
     expect(thermalState(null)).toBe("unknown")
     expect(thermalState(40)).toBe("cold")
-    expect(thermalState(80)).toBe("warm")
+    expect(thermalState(80)).toBe("warming")
+    expect(thermalState(90)).toBe("warm")
     const analytics = computeTripAnalytics(
       journey([
         frame(0, {}),
@@ -326,6 +360,7 @@ describe("cold/warm and DTC modes", () => {
       ]),
     )
     expect(analytics.coldVsWarm).toMatchObject({ coldSampleCount: 1, warmSampleCount: 1, unknownSampleCount: 2 })
+    expect(analytics.coldVsWarm?.note).toContain("operating warm")
   })
 
   it("records each DTC mode separately and does not issue them in parallel", async () => {

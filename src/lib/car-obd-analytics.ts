@@ -1,5 +1,13 @@
 import type { CarObdJourneyRecord, ObdTripAnalytics, ObdTelemetryFrame } from "./car-obd-schema"
-import { isWarmEngine, signalNumber, thermalState } from "./car-obd-journey-phase"
+import {
+  isOperatingTemp,
+  isWarmEngine,
+  OPERATING_COOLANT_C,
+  signalNumber,
+  thermalState,
+  WARM_COOLANT_C,
+} from "./car-obd-journey-phase"
+import { estimateDistanceKm } from "./car-obd-telemetry"
 import seed from "../data/mazda6-obd-capability-seed.json"
 
 const BASELINE_STFT = 1.0
@@ -108,6 +116,42 @@ function collectSignal(frames: ObdTelemetryFrame[], signal: string, warmOnly: bo
   return out
 }
 
+function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const dLat = toRad(b.lat - a.lat)
+  const dLng = toRad(b.lng - a.lng)
+  const lat1 = toRad(a.lat)
+  const lat2 = toRad(b.lat)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
+}
+
+function computeDistanceCheck(frames: ObdTelemetryFrame[]): NonNullable<ObdTripAnalytics["distance"]> {
+  const gpsPoints = frames
+    .filter((f) => f.lat != null && f.lng != null && Number.isFinite(f.lat) && Number.isFinite(f.lng))
+    .map((f) => ({ lat: f.lat as number, lng: f.lng as number }))
+  let gpsPathKm: number | null = null
+  if (gpsPoints.length > 1) {
+    gpsPathKm = 0
+    for (let i = 1; i < gpsPoints.length; i++) gpsPathKm += haversineKm(gpsPoints[i - 1], gpsPoints[i])
+    gpsPathKm = Math.round(gpsPathKm * 1000) / 1000
+  }
+  const legacy = frames.map((f) => ({
+    t_s: f.t_s,
+    iso: f.iso,
+    speed_kmh: signalNumber(f.signals, "speed_kmh"),
+  }))
+  const obdSpeedKm = legacy.some((s) => s.speed_kmh != null) ? estimateDistanceKm(legacy as import("./car-mock").ObdTripSample[]) : null
+  const deltaKm =
+    gpsPathKm != null && obdSpeedKm != null ? Math.round(Math.abs(gpsPathKm - obdSpeedKm) * 1000) / 1000 : null
+  return {
+    gpsPathKm,
+    obdSpeedKm,
+    deltaKm,
+    note: "GPS path uses haversine between frame coordinates; OBD uses fresh speed integration (stale excluded).",
+  }
+}
+
 export function computeTripAnalytics(record: CarObdJourneyRecord): ObdTripAnalytics {
   const frames = record.frames
   const now = new Date().toISOString()
@@ -117,13 +161,13 @@ export function computeTripAnalytics(record: CarObdJourneyRecord): ObdTripAnalyt
     const spd = signalNumber(f.signals, "speed_kmh")
     const coolant = signalNumber(f.signals, "coolant_c")
     return (
-      isWarmEngine(coolant) &&
+      isOperatingTemp(coolant) &&
       spd != null &&
       spd <= 3 &&
       rpm != null &&
       rpm > 400 &&
       rpm < 1100 &&
-      (f.phase === "parked_diagnostic" || f.phase === "unknown")
+      (f.phase === "stationary" || f.phase === "parked_diagnostic" || f.phase === "unknown")
     )
   })
 
@@ -138,15 +182,19 @@ export function computeTripAnalytics(record: CarObdJourneyRecord): ObdTripAnalyt
 
   let driving_s = 0
   let idle_s = 0
+  let stationary_s = 0
   let parked_s = 0
   let cranking_s = 0
+  let ignition_on_s = 0
   for (let i = 0; i < frames.length - 1; i++) {
     const dt = frames[i + 1].t_s - frames[i].t_s
     if (dt <= 0 || dt > 30) continue
     const spd = signalNumber(frames[i].signals, "speed_kmh") ?? 0
     const phase = frames[i].phase
     if (phase === "cranking") cranking_s += dt
+    else if (phase === "ignition_on_engine_off") ignition_on_s += dt
     else if (phase === "parked_diagnostic") parked_s += dt
+    else if (phase === "stationary") stationary_s += dt
     else if (spd > 5) driving_s += dt
     else idle_s += dt
   }
@@ -219,7 +267,16 @@ export function computeTripAnalytics(record: CarObdJourneyRecord): ObdTripAnalyt
       ltft: { min: ltftSorted[0] ?? null, max: ltftSorted[ltftSorted.length - 1] ?? null, p50: percentile(ltftSorted, 0.5) },
     },
     fuelEstimate,
-    durations_s: { driving: Math.round(driving_s), idle: Math.round(idle_s), parkedDiagnostic: Math.round(parked_s), cranking: Math.round(cranking_s) },
+    durations_s: {
+      driving: Math.round(driving_s),
+      idle: Math.round(idle_s),
+      stationary: Math.round(stationary_s),
+      parkedDiagnostic: Math.round(parked_s),
+      cranking: Math.round(cranking_s),
+      ignitionOn: Math.round(ignition_on_s),
+    },
+    pidAcquisition: record.pidAcquisition,
+    distance: computeDistanceCheck(frames),
     loadDistribution: { buckets: loadBuckets },
     sensorFailureRates,
     baselineDeviation: {
@@ -233,19 +290,21 @@ export function computeTripAnalytics(record: CarObdJourneyRecord): ObdTripAnalyt
     },
     coldVsWarm: (() => {
       let coldSampleCount = 0
+      let warmingSampleCount = 0
       let warmSampleCount = 0
       let unknownSampleCount = 0
       for (const frame of frames) {
         const state = thermalState(signalNumber(frame.signals, "coolant_c"))
         if (state === "cold") coldSampleCount += 1
+        else if (state === "warming") warmingSampleCount += 1
         else if (state === "warm") warmSampleCount += 1
         else unknownSampleCount += 1
       }
       return {
         coldSampleCount,
-        warmSampleCount,
+        warmSampleCount: warmSampleCount + warmingSampleCount,
         unknownSampleCount,
-        note: "Warm is fresh coolant ≥70°C. Missing or stale coolant is unknown, not cold.",
+        note: `Cold <${WARM_COOLANT_C}°C; warming ${WARM_COOLANT_C}–${OPERATING_COOLANT_C - 1}°C (${warmingSampleCount} samples); operating warm ≥${OPERATING_COOLANT_C}°C. Missing/stale coolant is unknown.`,
       }
     })(),
     idleByGear: {

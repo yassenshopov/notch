@@ -1,6 +1,6 @@
 /** SAE J1979 decoders for Notch Garage — mirrors scripts/obd_lib/decoder.py */
 
-export const OBD_DECODER_VERSION = "0.4.0"
+export const OBD_DECODER_VERSION = "0.4.1"
 
 export type ReadinessMonitorState = "supported" | "complete" | "incomplete" | "unsupported" | "unknown"
 

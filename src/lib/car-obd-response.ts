@@ -9,7 +9,20 @@ export type ParsedMode01Payload = {
   rawSerial: string
   /** Why a non-valid result was classified. `command_echo` is not a malformed ECU frame. */
   detail?: string
+  /** Additional ECU frames preserved when ATH1 headers expose more than one responder. */
+  alternateResponses?: Mode01FrameHit[]
 }
+
+export type Mode01FrameHit = {
+  responderId: string | null
+  payload: number[]
+  rawLine: string
+}
+
+/** PCM engine responses for Mazda-style CAN (7E8 = ECM; 7E9+ are other controllers). */
+export const PREFERRED_ENGINE_PCM_RESPONDERS = ["7E8"] as const
+
+const NON_ENGINE_RESPONDERS = new Set(["7E9", "7EA", "7EB", "7EC", "7ED", "7EE", "7EF"])
 
 const TOKEN_RE = /[0-9A-Fa-f]{2}/g
 
@@ -90,6 +103,54 @@ function mode01Command(pid: string): string {
   return `01${pid}`
 }
 
+export function extractMode01Hits(raw: string, pidHex: string): Mode01FrameHit[] {
+  const pid = normalizeMode01Pid(pidHex)
+  const pidValue = parseInt(pid, 16)
+  const command = mode01Command(pid)
+  const expected = mode01PayloadLength(pid)
+  const hits: Mode01FrameHit[] = []
+  const lines = raw.replace(/\r/g, "\n").split("\n")
+
+  for (const line of lines) {
+    const stripped = line.replace(/>/g, "").trim()
+    if (!stripped) continue
+    if (stripped.replace(/[^0-9A-Fa-f]/g, "").toUpperCase() === command) continue
+
+    const headed = hexBody(stripped)
+    const tokens = tokensFromLine(headed.body)
+    for (let i = 0; i < tokens.length - 1; i++) {
+      if (tokens[i] !== 0x41 || tokens[i + 1] !== pidValue) continue
+      const available = tokens.slice(i + 2)
+      if (expected != null && available.length < expected) continue
+      const payload = expected != null ? available.slice(0, expected) : available.slice(0, 8)
+      hits.push({
+        responderId: headed.responderId,
+        payload,
+        rawLine: stripped,
+      })
+      break
+    }
+  }
+  return hits
+}
+
+function pickEngineHit(hits: Mode01FrameHit[]): { primary: Mode01FrameHit | null; alternates: Mode01FrameHit[] } {
+  if (!hits.length) return { primary: null, alternates: [] }
+  const engineHits = hits.filter((hit) => !hit.responderId || !NON_ENGINE_RESPONDERS.has(hit.responderId.toUpperCase()))
+  if (!engineHits.length) return { primary: null, alternates: hits }
+
+  for (const prefer of PREFERRED_ENGINE_PCM_RESPONDERS) {
+    const match = engineHits.find((hit) => hit.responderId?.toUpperCase() === prefer)
+    if (match) {
+      const alternates = hits.filter((hit) => hit !== match)
+      return { primary: match, alternates }
+    }
+  }
+  const primary = engineHits[0]
+  const alternates = hits.filter((hit) => hit !== primary)
+  return { primary, alternates }
+}
+
 /** Extract the payload that belongs to this request. A `41` for a different PID is a mismatch, not a decode. */
 export function parseMode01Response(raw: string, pidHex: string): ParsedMode01Payload {
   const pid = normalizeMode01Pid(pidHex)
@@ -102,7 +163,6 @@ export function parseMode01Response(raw: string, pidHex: string): ParsedMode01Pa
     return { quality: "timeout", responderId: null, payload: [], rawSerial: raw, detail: "timeout" }
   }
 
-  let responderId: string | null = null
   let mismatchedPid: number | null = null
   const lines = raw.replace(/\r/g, "\n").split("\n")
 
@@ -112,7 +172,6 @@ export function parseMode01Response(raw: string, pidHex: string): ParsedMode01Pa
     if (stripped.replace(/[^0-9A-Fa-f]/g, "").toUpperCase() === command) continue
 
     const headed = hexBody(stripped)
-    if (headed.responderId) responderId = headed.responderId
     const tokens = tokensFromLine(headed.body)
     for (let i = 0; i < tokens.length - 1; i++) {
       if (tokens[i] !== 0x41) continue
@@ -124,14 +183,43 @@ export function parseMode01Response(raw: string, pidHex: string): ParsedMode01Pa
       if (expected != null && available.length < expected) {
         return {
           quality: "malformed",
-          responderId,
+          responderId: headed.responderId,
           payload: available,
           rawSerial: raw,
           detail: "short_payload",
         }
       }
-      const payload = expected != null ? available.slice(0, expected) : available.slice(0, 8)
-      return { quality: "valid", responderId, payload, rawSerial: raw }
+    }
+  }
+
+  const hits = extractMode01Hits(raw, pidHex)
+  const { primary, alternates } = pickEngineHit(hits)
+  if (primary) {
+    if (hits.length > 1 && hits.some((hit) => hit.responderId && NON_ENGINE_RESPONDERS.has(hit.responderId.toUpperCase()))) {
+      return {
+        quality: "valid",
+        responderId: primary.responderId,
+        payload: primary.payload,
+        rawSerial: raw,
+        alternateResponses: alternates.length ? alternates : hits.filter((hit) => hit !== primary),
+      }
+    }
+    return {
+      quality: "valid",
+      responderId: primary.responderId,
+      payload: primary.payload,
+      rawSerial: raw,
+      alternateResponses: alternates.length ? alternates : undefined,
+    }
+  }
+  if (hits.length && hits.every((hit) => hit.responderId && NON_ENGINE_RESPONDERS.has(hit.responderId.toUpperCase()))) {
+    return {
+      quality: "mismatch",
+      responderId: hits[0].responderId,
+      payload: [],
+      rawSerial: raw,
+      detail: "non_engine_responder",
+      alternateResponses: hits,
     }
   }
 
@@ -153,7 +241,7 @@ export function parseMode01Response(raw: string, pidHex: string): ParsedMode01Pa
   if (mismatchedPid != null) {
     return {
       quality: "mismatch",
-      responderId,
+      responderId: null,
       payload: [],
       rawSerial: raw,
       detail: `response_pid_${mismatchedPid.toString(16).padStart(2, "0")}`,
@@ -162,7 +250,7 @@ export function parseMode01Response(raw: string, pidHex: string): ParsedMode01Pa
   if (upper.includes("ERROR") || raw.includes("?")) {
     return { quality: "malformed", responderId: null, payload: [], rawSerial: raw, detail: "adapter_error" }
   }
-  return { quality: "malformed", responderId, payload: [], rawSerial: raw, detail: "no_mode01_frame" }
+  return { quality: "malformed", responderId: null, payload: [], rawSerial: raw, detail: "no_mode01_frame" }
 }
 
 export function bitmapPidsFromPayload(base: number, data: number[]): number[] {
