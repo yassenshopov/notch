@@ -12,7 +12,7 @@
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
-    "dev": "concurrently -n vite,electron -c cyan,magenta \"vite\" \"wait-on http://127.0.0.1:5173 && cross-env ELECTRON_DEV=1 nodemon --quiet --watch electron --ext cjs,js --exec electron .\"",
+    "dev": "concurrently -n vite,electron -c cyan,magenta \"vite\" \"wait-on http://127.0.0.1:5173 && cross-env ELECTRON_DEV=1 NOTCH_FORCE_DIST=0 nodemon --quiet --watch electron --ext cjs,js --exec electron .\"",
     "dev:web": "vite",
     "dev:electron": "cross-env ELECTRON_DEV=1 electron .",
     "build": "tsc -b && vite build",
@@ -38,7 +38,8 @@
     "obd:capture": "python scripts/obd_capture_extended.py COM4",
     "obd:drive": "python scripts/obd_drive_log_v2.py COM4 --seconds 1800 --countdown 5",
     "dist": "npm run build && electron-builder --win",
-    "build:android": "npm run build && npx cap sync android",
+    "build:mobile": "cross-env NOTCH_ANDROID=1 tsc -b && cross-env NOTCH_ANDROID=1 vite build",
+    "build:android": "npm run build:mobile && npx cap sync android",
     "open:android": "npx cap open android",
     "sync:car-db": "electron scripts/sync-car-db.cjs",
     "car:sync-server": "electron scripts/car-sync-http.cjs"
@@ -59,6 +60,14 @@
     ],
     "asarUnpack": [
       "electron/native/**"
+    ],
+    "protocols": [
+      {
+        "name": "Notch OAuth",
+        "schemes": [
+          "notch"
+        ]
+      }
     ],
     "win": {
       "target": [
@@ -84,8 +93,12 @@
     "@capacitor/cli": "^6.2.4",
     "@capacitor/core": "^6.2.4",
     "@capacitor/geolocation": "^6.1.1",
+    "@capacitor/haptics": "^6.0.0",
     "@capacitor/local-notifications": "^6.1.3",
     "@capacitor/preferences": "^6.0.4",
+    "@capacitor/splash-screen": "^6.0.0",
+    "@capacitor/status-bar": "^6.0.0",
+    "@clerk/electron": "^0.1.25",
     "@clerk/react": "^6.19.7",
     "@fontsource-variable/outfit": "^5.3.0",
     "@iconify/react": "^6.0.2",
@@ -95,6 +108,7 @@
     "clsx": "^2.1.1",
     "country-flag-icons": "^1.6.20",
     "dotenv": "^18.0.7",
+    "electron-store": "^8.2.0",
     "koffi": "^3.3.6",
     "leaflet": "^1.9.4",
     "leaflet.heat": "^0.2.0",
