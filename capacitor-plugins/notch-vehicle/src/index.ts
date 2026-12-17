@@ -43,9 +43,14 @@ export interface NotchVehiclePlugin {
     }>
   }>
   getStatus(): Promise<VehicleStatus>
+  setKeepScreenOn(options: { on: boolean }): Promise<void>
   addListener(
     eventName: "driveSample",
     listener: (evt: { json: string }) => void,
+  ): Promise<{ remove: () => void }>
+  addListener(
+    eventName: "driveEndRequested",
+    listener: (evt: { reason?: string }) => void,
   ): Promise<{ remove: () => void }>
 }
 

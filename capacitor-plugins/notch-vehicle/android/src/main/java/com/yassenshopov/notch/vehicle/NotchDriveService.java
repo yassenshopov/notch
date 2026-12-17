@@ -3,6 +3,7 @@ package com.yassenshopov.notch.vehicle;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -50,13 +51,36 @@ public class NotchDriveService extends Service {
   @Override
   public int onStartCommand(Intent intent, int flags, int startId) {
     ensureChannel();
-    Notification n =
+    Intent open =
+        getPackageManager().getLaunchIntentForPackage(getPackageName());
+    PendingIntent content =
+        open == null
+            ? null
+            : PendingIntent.getActivity(
+                this,
+                0,
+                open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    Intent endIntent = new Intent(this, NotchDriveEndReceiver.class);
+    endIntent.setAction(NotchDriveEndReceiver.ACTION_END_DRIVE);
+    PendingIntent end =
+        PendingIntent.getBroadcast(
+            this,
+            1,
+            endIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    NotificationCompat.Builder builder =
         new NotificationCompat.Builder(this, CHANNEL)
             .setContentTitle("Notch · drive logging")
-            .setContentText("Recording OBD + GPS")
+            .setContentText("Recording OBD + GPS — tap to open")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
-            .build();
+            .setOnlyAlertOnce(true)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "End drive", end);
+    if (content != null) {
+      builder.setContentIntent(content);
+    }
+    Notification n = builder.build();
     startForeground(NOTIFICATION_ID, n);
     startGps();
     return START_STICKY;

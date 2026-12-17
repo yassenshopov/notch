@@ -28,6 +28,8 @@ export class NotchVehicleWeb extends WebPlugin implements NotchVehiclePlugin {
     return { connected: false, logging: false, samples: 0 }
   }
 
+  async setKeepScreenOn() {}
+
   async addListener() {
     return { remove: async () => {} }
   }

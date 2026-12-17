@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 final class ObdJ1979 {
   private ObdJ1979() {}
 
-  static final String DECODER_VERSION = "0.4.0";
+  static final String DECODER_VERSION = "0.4.1";
 
   private static final Pattern TOKEN = Pattern.compile("[0-9A-Fa-f]{2}");
   private static final Pattern HEADER =
@@ -233,6 +233,8 @@ final class ObdJ1979 {
 
   static String fuelSystemStatus(int a) {
     switch (a) {
+      case 0:
+        return "unused";
       case 1:
         return "OL-not-all-conditions";
       case 2:
@@ -291,6 +293,9 @@ final class ObdJ1979 {
       case "07":
       case "03":
         return 1000;
+      case "14":
+      case "34":
+        return 2500;
       case "0F":
         return 2000;
       default:
@@ -313,9 +318,31 @@ final class ObdJ1979 {
     return Math.min(30_000, baseMs * mult);
   }
 
+  static int maxIntervalMs(String pidHex) {
+    switch (normalizePid(pidHex)) {
+      case "03":
+      case "14":
+      case "34":
+        return 6000;
+      case "04":
+      case "0B":
+      case "0E":
+      case "0F":
+      case "11":
+      case "49":
+        return 8000;
+      default:
+        break;
+    }
+    String tier = tierFor(pidHex);
+    if ("fast".equals(tier)) return 4000;
+    if ("medium".equals(tier)) return 10000;
+    return 18000;
+  }
+
   static int priorityRank(String pidHex) {
     String pid = normalizePid(pidHex);
-    String[] order = {"0C", "0D", "05", "42", "06", "07", "10", "03"};
+    String[] order = {"0C", "0D", "05", "42", "06", "07", "10", "03", "34", "14"};
     for (int i = 0; i < order.length; i++) {
       if (order[i].equals(pid)) return i;
     }

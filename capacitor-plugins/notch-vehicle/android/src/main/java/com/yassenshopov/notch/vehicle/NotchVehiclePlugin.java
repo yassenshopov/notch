@@ -1,6 +1,8 @@
 package com.yassenshopov.notch.vehicle;
 
 import android.Manifest;
+import android.content.Context;
+import android.view.WindowManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
@@ -40,6 +42,7 @@ import java.util.regex.Pattern;
           alias = "bluetooth")
     })
 public class NotchVehiclePlugin extends Plugin {
+  private static volatile NotchVehiclePlugin instance;
   private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
   private static final ExecutorService IO = Executors.newSingleThreadExecutor();
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -60,6 +63,46 @@ public class NotchVehiclePlugin extends Plugin {
   private final StringBuilder rxBuf = new StringBuilder();
   private volatile boolean rxRunning = false;
   private Thread rxThread;
+
+  @Override
+  public void load() {
+    instance = this;
+  }
+
+  public static void endDriveFromNotification(Context ctx) {
+    NotchDriveService.stop(ctx);
+    NotchVehiclePlugin plugin = instance;
+    if (plugin == null) return;
+    plugin.logging = false;
+    JSObject evt = new JSObject();
+    evt.put("reason", "notification");
+    plugin.notifyListeners("driveEndRequested", evt);
+    plugin.setKeepScreenOnImpl(false);
+  }
+
+  @PluginMethod
+  public void setKeepScreenOn(PluginCall call) {
+    boolean on = call.getBoolean("on", true);
+    getActivity()
+        .runOnUiThread(
+            () -> {
+              setKeepScreenOnImpl(on);
+              resolve(call);
+            });
+  }
+
+  private void setKeepScreenOnImpl(boolean on) {
+    if (getActivity() == null) return;
+    if (on) {
+      getActivity()
+          .getWindow()
+          .addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    } else {
+      getActivity()
+          .getWindow()
+          .clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+  }
 
   @PluginMethod
   public void listBondedDevices(PluginCall call) {
@@ -242,6 +285,7 @@ public class NotchVehiclePlugin extends Plugin {
     obdRecordResult = null;
     obdRecorder = new ObdDriveRecorder(this::transceiveObd, driveT0Ms);
     NotchDriveService.start(getContext());
+    setKeepScreenOnImpl(true);
     IO.execute(this::driveSampleLoopV2);
     JSObject ret = new JSObject();
     ret.put("started", true);
@@ -252,6 +296,7 @@ public class NotchVehiclePlugin extends Plugin {
   public void stopDriveLogging(PluginCall call) {
     logging = false;
     NotchDriveService.stop(getContext());
+    setKeepScreenOnImpl(false);
     IO.execute(
         () -> {
           try {
@@ -337,7 +382,7 @@ public class NotchVehiclePlugin extends Plugin {
   }
 
   private void configureElmForDrive() {
-    for (String command : new String[] {"ATE0", "ATL0", "ATS1", "ATH0"}) {
+    for (String command : new String[] {"ATE0", "ATL0", "ATS1", "ATH1"}) {
       try {
         transceiveObd(command, 500);
       } catch (Exception ignored) {

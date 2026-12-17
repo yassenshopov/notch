@@ -20,6 +20,7 @@ final class ObdDriveRecorder {
   static final int SNAPSHOT_INTERVAL_MS = 650;
   private static final int DIAGNOSTIC_CAP = 400;
   private static final int STFT_RAW_CAP = 250;
+  private static final int FUEL_RAW_CAP = 250;
 
   interface Transceive {
     String transceive(String cmd, int waitMs) throws IOException, InterruptedException;
@@ -28,6 +29,7 @@ final class ObdDriveRecorder {
   private static final class PidRuntime {
     long nextDueAt;
     int consecutiveFailures;
+    Long lastSuccessAt;
   }
 
   private static final class Reading {
@@ -62,6 +64,7 @@ final class ObdDriveRecorder {
   private final List<JSObject> frames = new ArrayList<>();
   private final List<JSObject> diagnostics = new ArrayList<>();
   private final List<JSObject> stftRaw = new ArrayList<>();
+  private final List<JSObject> fuelRaw = new ArrayList<>();
   private final List<Long> snapshotGaps = new ArrayList<>();
   private JSObject dtcStart;
   private JSObject dtcEnd;
@@ -119,6 +122,7 @@ final class ObdDriveRecorder {
     noteFailure(hex, failed);
     PidRuntime state = pidState.computeIfAbsent(hex, key -> new PidRuntime());
     state.consecutiveFailures = failed ? state.consecutiveFailures + 1 : 0;
+    if (!failed) state.lastSuccessAt = now;
     state.nextDueAt = now + ObdJ1979.backoffIntervalMs(ObdJ1979.baseIntervalMs(hex), state.consecutiveFailures);
     if (failed) {
       logDiagnostic(now, hex, parsed.detail != null ? parsed.detail : parsed.quality.name(), latency, raw);
@@ -190,6 +194,9 @@ final class ObdDriveRecorder {
     JSArray stftArr = new JSArray();
     for (JSObject s : stftRaw) stftArr.put(s);
     record.put("stftRawVerification", stftArr);
+    JSArray fuelArr = new JSArray();
+    for (JSObject s : fuelRaw) fuelArr.put(s);
+    record.put("fuelSystemRawVerification", fuelArr);
     JSObject throughput = new JSObject();
     throughput.put("adaptedTargetPeriodMs", SNAPSHOT_INTERVAL_MS);
     throughput.put("sampleLoops", snapshotGaps.size());
@@ -210,28 +217,32 @@ final class ObdDriveRecorder {
   }
 
   private String selectDue(long now) {
-    String bestPriority = null;
+    String best = null;
+    double bestScore = -1;
     int bestRank = 1000;
-    long bestPriorityDue = Long.MAX_VALUE;
-    String bestOther = null;
-    long bestOtherDue = Long.MAX_VALUE;
+    long bestDue = Long.MAX_VALUE;
     for (String hex : supported) {
       PidRuntime state = pidState.get(hex);
       long due = state == null ? 0 : state.nextDueAt;
-      if (now < due) continue;
+      long last = state == null || state.lastSuccessAt == null ? 0 : state.lastSuccessAt;
+      int interval = ObdJ1979.baseIntervalMs(hex);
+      int ceiling = ObdJ1979.maxIntervalMs(hex);
+      double starve = last == 0 ? Double.POSITIVE_INFINITY : Math.max(0, (double) (now - last) / ceiling);
+      double overdue = now < due ? 0 : (double) (now - due) / interval;
+      if (starve <= 0 && overdue <= 0 && now < due) continue;
+      double score = starve > 0 ? starve : overdue;
       int rank = ObdJ1979.priorityRank(hex);
-      if (rank < 1000) {
-        if (rank < bestRank || (rank == bestRank && due < bestPriorityDue)) {
-          bestRank = rank;
-          bestPriorityDue = due;
-          bestPriority = hex;
-        }
-      } else if (due < bestOtherDue) {
-        bestOtherDue = due;
-        bestOther = hex;
+      if (best == null
+          || score > bestScore + 1e-6
+          || (Math.abs(score - bestScore) < 1e-6 && rank < bestRank)
+          || (Math.abs(score - bestScore) < 1e-6 && rank == bestRank && due < bestDue)) {
+        best = hex;
+        bestScore = score;
+        bestRank = rank;
+        bestDue = due;
       }
     }
-    return bestPriority != null ? bestPriority : bestOther;
+    return best;
   }
 
   private void applyDecoded(String hex, List<Integer> payload, String raw, int latencyMs, long measuredAt) {
@@ -281,6 +292,52 @@ final class ObdDriveRecorder {
       if (payload.size() >= 2) {
         storeText(pid, "fuelSystemBank1", ObdJ1979.fuelSystemStatus(payload.get(0)), raw, latencyMs, measuredAt);
         storeText(pid, "fuelSystemBank2", ObdJ1979.fuelSystemStatus(payload.get(1)), raw, latencyMs, measuredAt);
+        if (fuelRaw.size() < FUEL_RAW_CAP) {
+          JSObject sample = new JSObject();
+          sample.put("at", Instant.ofEpochMilli(measuredAt).toString());
+          sample.put("raw", clip(raw, 500));
+          sample.put("bank1Byte", payload.get(0));
+          sample.put("bank2Byte", payload.get(1));
+          sample.put("bank1Status", ObdJ1979.fuelSystemStatus(payload.get(0)));
+          sample.put("bank2Status", ObdJ1979.fuelSystemStatus(payload.get(1)));
+          fuelRaw.add(sample);
+        }
+      }
+    } else if ("44".equals(pid)) {
+      storeNumber(
+          pid,
+          "cmd_equiv_ratio",
+          payload.size() < 2 ? null : Math.round((payload.get(0) * 256 + payload.get(1)) / 32768.0 * 10000.0) / 10000.0,
+          "λ",
+          raw,
+          latencyMs,
+          measuredAt);
+    } else if (pidValue >= 0x34 && pidValue <= 0x3b && payload.size() >= 2) {
+      storeNumber(
+          pid,
+          "wb_" + pid + "_meas_equiv_ratio",
+          Math.round((payload.get(0) * 256 + payload.get(1)) / 32768.0 * 10000.0) / 10000.0,
+          "λ",
+          raw,
+          latencyMs,
+          measuredAt);
+      storeNumber(
+          pid,
+          "wb_" + pid + "_lambda",
+          Math.round((payload.get(0) * 256 + payload.get(1)) / 32768.0 * 10000.0) / 10000.0,
+          "λ",
+          raw,
+          latencyMs,
+          measuredAt);
+      if (payload.size() >= 4) {
+        storeNumber(
+            pid,
+            "wb_" + pid + "_current_ma",
+            Math.round(((payload.get(2) * 256 + payload.get(3)) / 256.0 - 128) * 10.0) / 10.0,
+            "mA",
+            raw,
+            latencyMs,
+            measuredAt);
       }
     } else if ("1F".equals(pid)) {
       storeNumber(
@@ -412,13 +469,13 @@ final class ObdDriveRecorder {
     }
     if (speed != null && speed > 5) return "normal_driving";
     if (runtime != null && runtime < 90 && rpm != null && rpm > 500) return "startup";
-    if (rpm != null && rpm > 500 && rpm < 1800 && (speed == null || speed <= 3) && tS > 30) {
-      return "parked_diagnostic";
+    if (rpm != null && rpm > 500 && rpm < 1800 && (speed == null || speed <= 3)) {
+      return "stationary";
     }
     if (!"unknown".equals(lastPhase) && !"engine_shutdown".equals(lastPhase) && !"startup".equals(lastPhase)) {
       return lastPhase;
     }
-    return rpm != null && rpm > 500 ? "parked_diagnostic" : "unknown";
+    return rpm != null && rpm > 500 ? "stationary" : "unknown";
   }
 
   private void copyLegacyFields(JSObject frame) {
