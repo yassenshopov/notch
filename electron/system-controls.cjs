@@ -11,6 +11,7 @@ const path = require("path")
 const os = require("os")
 
 const execFileAsync = promisify(execFile)
+const { hiddenExecOptions, POWERSHELL_HIDDEN_PREFIX } = require("./win-subprocess.cjs")
 
 const SVCL = path.join(__dirname, "native", "svcl", "svcl.exe")
 
@@ -44,20 +45,12 @@ function psEncode(script) {
 async function runPs(script, { timeout = 12000 } = {}) {
   const { stdout } = await execFileAsync(
     "powershell.exe",
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-EncodedCommand",
-      psEncode(script),
-    ],
-    {
-      windowsHide: true,
+    [...POWERSHELL_HIDDEN_PREFIX, "-EncodedCommand", psEncode(script)],
+    hiddenExecOptions({
       timeout,
       maxBuffer: 2 * 1024 * 1024,
       encoding: "utf8",
-    },
+    }),
   )
   return (stdout || "").trim()
 }
@@ -68,11 +61,14 @@ function enqueueSvcl(args, { timeout = 8000, priority = "read" } = {}) {
       throw new Error("svcl_missing")
     }
     try {
-      const result = await execFileAsync(SVCL, args, {
-        windowsHide: true,
-        timeout,
-        encoding: "utf8",
-      })
+      const result = await execFileAsync(
+        SVCL,
+        args,
+        hiddenExecOptions({
+          timeout,
+          encoding: "utf8",
+        }),
+      )
       return { code: 0, stdout: (result.stdout || "").trim() }
     } catch (err) {
       // svcl returns data via exit code for Get* commands (without /Stdout)

@@ -5,6 +5,7 @@ const { execFile } = require("child_process")
 const { promisify } = require("util")
 
 const execFileAsync = promisify(execFile)
+const { hiddenExecOptions, POWERSHELL_HIDDEN_PREFIX } = require("./win-subprocess.cjs")
 
 /** @type {Map<string, string | null>} */
 const youtubeThumbCache = new Map()
@@ -18,20 +19,12 @@ function psEncode(script) {
 async function runPs(script, { timeout = 12000 } = {}) {
   const { stdout } = await execFileAsync(
     "powershell.exe",
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-EncodedCommand",
-      psEncode(script),
-    ],
-    {
-      windowsHide: true,
+    [...POWERSHELL_HIDDEN_PREFIX, "-EncodedCommand", psEncode(script)],
+    hiddenExecOptions({
       timeout,
       maxBuffer: 2 * 1024 * 1024,
       encoding: "utf8",
-    },
+    }),
   )
   return (stdout || "").trim()
 }

@@ -5,6 +5,7 @@ const { promisify } = require("util")
 const kv = require("./snapshot-kv.cjs")
 
 const execFileAsync = promisify(execFile)
+const { hiddenExecOptions } = require("./win-subprocess.cjs")
 
 const SERVER_STATS_DB_STALE_MS = 5 * 60 * 1000
 
@@ -41,11 +42,14 @@ function getTailscaleHealthHint() {
   const { execFileSync } = require("child_process")
   let raw = ""
   try {
-    raw = execFileSync(ts, ["status"], {
-      encoding: "utf8",
-      timeout: 12_000,
-      windowsHide: true,
-    })
+    raw = execFileSync(
+      ts,
+      ["status"],
+      hiddenExecOptions({
+        encoding: "utf8",
+        timeout: 12_000,
+      }),
+    )
   } catch (err) {
     raw = [err.message, err.stderr, err.stdout].filter(Boolean).join("\n")
   }
@@ -151,12 +155,11 @@ function createSshServerStats({
     const { stdout } = await execFileAsync(
       SSH_BIN,
       sshBaseArgs(host, statsScript()),
-      {
+      hiddenExecOptions({
         timeout: SSH_PER_HOST_TIMEOUT_MS,
-        windowsHide: true,
         maxBuffer: 4 * 1024 * 1024,
         env: process.env,
-      },
+      }),
     )
     const line = stdout.trim().split("\n").pop()
     return JSON.parse(line)
@@ -284,12 +287,11 @@ async function execSshRemote(host, command, execOptions = {}) {
   const { stdout } = await execFileAsync(
     SSH_BIN,
     sshBaseArgs(host, command),
-    {
+    hiddenExecOptions({
       timeout: execOptions.timeout ?? SSH_PER_HOST_TIMEOUT_MS,
-      windowsHide: true,
       maxBuffer: 4 * 1024 * 1024,
       env: process.env,
-    },
+    }),
   )
   return stdout
 }

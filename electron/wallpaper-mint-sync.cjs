@@ -11,6 +11,7 @@ const {
 const { resolveMintSshHosts, REMOTE_REL_DIR } = require("./mint-ssh-hosts.cjs")
 
 const execFileAsync = promisify(execFile)
+const { hiddenExecOptions } = require("./win-subprocess.cjs")
 
 function resolveScpExecutable() {
   const fromEnv = process.env.NOTCH_SCP_PATH
@@ -65,22 +66,28 @@ function buildApplyWallpaperCommand(fileName) {
 }
 
 async function sshRun(host, remoteCommand) {
-  await execFileAsync(SSH_BIN, sshBaseArgs(host, remoteCommand), {
-    timeout: 45_000,
-    windowsHide: true,
-    maxBuffer: 2 * 1024 * 1024,
-    env: process.env,
-  })
+  await execFileAsync(
+    SSH_BIN,
+    sshBaseArgs(host, remoteCommand),
+    hiddenExecOptions({
+      timeout: 45_000,
+      maxBuffer: 2 * 1024 * 1024,
+      env: process.env,
+    }),
+  )
 }
 
 async function scpUpload(host, localPath, remoteRelPath) {
   const remoteDest = `${host}:~/${remoteRelPath}`
-  await execFileAsync(SCP_BIN, scpTransferArgs(localPath, remoteDest), {
-    timeout: 120_000,
-    windowsHide: true,
-    maxBuffer: 2 * 1024 * 1024,
-    env: process.env,
-  })
+  await execFileAsync(
+    SCP_BIN,
+    scpTransferArgs(localPath, remoteDest),
+    hiddenExecOptions({
+      timeout: 120_000,
+      maxBuffer: 2 * 1024 * 1024,
+      env: process.env,
+    }),
+  )
 }
 
 /**

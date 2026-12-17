@@ -2,11 +2,20 @@
 #Requires -RunAsAdministrator
 
 $taskName = "Notch-Spotify-Listen-Backfill"
-$script = Join-Path $PSScriptRoot "spotify-listen-backfill.ps1"
+$root = Resolve-Path (Join-Path $PSScriptRoot "..")
+$launcher = Join-Path $PSScriptRoot "spotify-listen-backfill.vbs"
+$wscript = Join-Path $env:SystemRoot "System32\wscript.exe"
 
+if (-not (Test-Path $launcher)) {
+  Write-Error "Missing $launcher"
+  exit 1
+}
+
+# wscript //B //Nologo — no script host window; VBS uses Shell.Run style 0 (fully hidden).
 $action = New-ScheduledTaskAction `
-  -Execute "powershell.exe" `
-  -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`""
+  -Execute $wscript `
+  -Argument "//B //Nologo `"$launcher`"" `
+  -WorkingDirectory $root
 
 $logon = New-ScheduledTaskTrigger -AtLogOn
 

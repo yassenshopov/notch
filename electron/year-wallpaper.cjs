@@ -5,6 +5,7 @@ const { promisify } = require("util")
 const { PNG } = require("pngjs")
 
 const execFileAsync = promisify(execFile)
+const { hiddenExecOptions, POWERSHELL_HIDDEN_PREFIX } = require("./win-subprocess.cjs")
 
 const DEFAULT_STYLE = {
   backgroundColor: "#ffffff",
@@ -266,15 +267,8 @@ Write-Output "ok"
 `
   await execFileAsync(
     "powershell.exe",
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-EncodedCommand",
-      psEncode(script),
-    ],
-    { windowsHide: true, timeout: 20_000, encoding: "utf8" },
+    [...POWERSHELL_HIDDEN_PREFIX, "-EncodedCommand", psEncode(script)],
+    hiddenExecOptions({ timeout: 20_000, encoding: "utf8" }),
   )
 }
 

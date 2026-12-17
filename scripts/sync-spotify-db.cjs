@@ -1,4 +1,10 @@
 const path = require("path")
+
+const scheduled = process.argv.includes("--scheduled")
+if (scheduled) {
+  require("../electron/scheduled-log.cjs").installScheduledStdio()
+}
+
 require("dotenv").config({ path: path.join(__dirname, "../.env") })
 require("../electron/process-guards.cjs")
 
@@ -11,6 +17,17 @@ const db = require("../electron/db.cjs")
 const spotify = require("../electron/spotify.cjs")
 const liveIngest = require("../electron/spotify-live-ingest.cjs")
 const library = require("../electron/spotify-library.cjs")
+const { appendScheduledLog } = require("../electron/scheduled-log.cjs")
+const { shouldSkipScheduledSpotifySync } = require("../electron/scheduled-guards.cjs")
+
+if (scheduled && shouldSkipScheduledSpotifySync()) {
+  appendScheduledLog(`=== ${new Date().toISOString()} skipped (Notch already running)`)
+  process.exit(0)
+}
+
+if (scheduled) {
+  appendScheduledLog(`=== ${new Date().toISOString()} started`)
+}
 
 app.whenReady().then(async () => {
   await db.init()

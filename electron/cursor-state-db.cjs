@@ -1,6 +1,7 @@
 const { spawnSync } = require("child_process")
 const path = require("path")
 const os = require("os")
+const { hiddenExecOptions } = require("./win-subprocess.cjs")
 
 const READ_TOKEN_PY = `import sqlite3,sys
 db=sys.argv[1]
@@ -58,11 +59,14 @@ function readAccessTokenWithPython(dbPath) {
   ]
 
   for (const [cmd, args] of runners) {
-    const out = spawnSync(cmd, args, {
-      encoding: "utf8",
-      maxBuffer: 2 * 1024 * 1024,
-      windowsHide: true,
-    })
+    const out = spawnSync(
+      cmd,
+      args,
+      hiddenExecOptions({
+        encoding: "utf8",
+        maxBuffer: 2 * 1024 * 1024,
+      }),
+    )
     if (out.status === 0 && out.stdout?.trim()) {
       return out.stdout.trim()
     }
