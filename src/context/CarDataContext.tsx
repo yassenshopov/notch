@@ -1,4 +1,4 @@
-import { useSession, useUser } from "@clerk/react"
+import { useSession, useUser } from "../lib/clerk-ui"
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import dbTripsBundle from "../data/mobile-trips-db.json"
 import { applyMazda6ObdSession } from "../lib/car-obd-session"

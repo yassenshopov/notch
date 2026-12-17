@@ -23,6 +23,7 @@ import {
 import { CAR_MINI_VIEWER_REVISION } from "../lib/car-glb-model"
 import type { CarViewerModelId } from "../lib/car-model-loader"
 import { usePanelLayout } from "../lib/panel-layout"
+import { isMobileNotch } from "../lib/platform/runtime"
 import { cn, formatShortDate } from "../lib/utils"
 import { CarDesktopTripsRefresh } from "./CarDesktopTripsRefresh"
 import { CarMobileDriveControls } from "./CarMobileDriveControls"
@@ -454,17 +455,33 @@ function CarOverviewTab({ snapshot, desktop }: { snapshot: CarSnapshot; desktop:
         <p className="mt-1 font-mono text-[11px] text-black/45 dark:text-white/45">{vehicle.plate}</p>
       </div>
 
-      <div className="relative shrink-0">
-        <CarModel3D
-          key={vehicle.id}
-          bodyColor={vehicle.bodyColor}
-          status={vehicle.status}
-          plate={vehicle.plate}
-          modelId={vehicle.viewerModel}
-          className="h-[min(42vw,220px)] w-full border-0 bg-gradient-to-b from-black/[0.03] to-black/[0.06] dark:from-white/[0.05] dark:to-white/[0.03]"
-          label={modelLabel}
-        />
-      </div>
+      {isMobileNotch() ? (
+        <div
+          className="shrink-0 rounded-2xl border border-black/[0.07] px-4 py-6 dark:border-white/10"
+          style={{
+            background: `linear-gradient(145deg, ${vehicle.bodyColor}22, transparent 55%), rgba(255,255,255,0.03)`,
+          }}
+        >
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-black/40 dark:text-white/40">
+            {vehicle.make} {vehicle.model}
+          </p>
+          <p className="mt-1 text-[13px] text-black/55 dark:text-white/55">
+            3D preview loads on desktop — focus on drive logging here.
+          </p>
+        </div>
+      ) : (
+        <div className="relative shrink-0">
+          <CarModel3D
+            key={vehicle.id}
+            bodyColor={vehicle.bodyColor}
+            status={vehicle.status}
+            plate={vehicle.plate}
+            modelId={vehicle.viewerModel}
+            className="h-[min(42vw,220px)] w-full border-0 bg-gradient-to-b from-black/[0.03] to-black/[0.06] dark:from-white/[0.05] dark:to-white/[0.03]"
+            label={modelLabel}
+          />
+        </div>
+      )}
 
       <div className="-mx-0.5 flex gap-2 overflow-x-auto pb-1">
         <OverviewDockCard

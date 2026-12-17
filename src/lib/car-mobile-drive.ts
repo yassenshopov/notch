@@ -39,8 +39,20 @@ let obdRecord: CarObdJourneyRecord | null = null
 let latestSample: ObdTripSample | null = null
 let liveSampleCount = 0
 let nativeSampleListener: { remove: () => void } | null = null
+let driveEndListener: { remove: () => void } | null = null
+let notificationEndVehicleId = "mazda6"
 let targetPeriodMs = 280
 const liveListeners = new Set<(s: DriveLiveState) => void>()
+const tripSavedListeners = new Set<(trip: CarTrip) => void>()
+
+export function subscribeDriveTripSaved(fn: (trip: CarTrip) => void): () => void {
+  tripSavedListeners.add(fn)
+  return () => tripSavedListeners.delete(fn)
+}
+
+function emitTripSaved(trip: CarTrip) {
+  for (const fn of tripSavedListeners) fn(trip)
+}
 
 export type DriveLiveState = {
   active: boolean
@@ -107,6 +119,19 @@ function parseDriveSampleJson(json: string): ObdTripSample | null {
   }
 }
 
+export async function ensureDriveNotificationListener(vehicleId: string) {
+  notificationEndVehicleId = vehicleId
+  if (driveEndListener) return
+  driveEndListener = await NotchVehicle.addListener("driveEndRequested", () => {
+    if (!active) return
+    void stopMobileDrive(notificationEndVehicleId)
+      .then((trip) => {
+        if (trip) emitTripSaved(trip)
+      })
+      .catch(() => undefined)
+  })
+}
+
 async function attachNativeDriveListener() {
   await nativeSampleListener?.remove()
   nativeSampleListener = await NotchVehicle.addListener("driveSample", (evt) => {
@@ -158,6 +183,7 @@ export async function startMobileDrive(cb?: DriveCallbacks): Promise<void> {
     if (useNativeObd) {
       await attachNativeDriveListener()
       await NotchVehicle.startDriveLogging()
+      await NotchVehicle.setKeepScreenOn({ on: true })
     } else {
       if (useV2Recorder) {
         const registry = (await loadCapabilityRegistry("mazda6")) ?? (await discoverCapabilityRegistry("mazda6", elmTransceive))
@@ -308,6 +334,7 @@ export async function stopMobileDrive(vehicleId = "mazda6"): Promise<CarTrip | n
   let nativePath: [number, number][] = []
 
   if (useNativeObd) {
+    await NotchVehicle.setKeepScreenOn({ on: false }).catch(() => undefined)
     const stopped = await NotchVehicle.stopDriveLogging()
     nativePath = parseNativeGpsPath(stopped.gpsPath)
     if (stopped.samples && stopped.samples.length > 0) {
@@ -385,6 +412,7 @@ export async function stopMobileDrive(vehicleId = "mazda6"): Promise<CarTrip | n
   await saveTrip(trip)
   useNativeObd = false
   recorderSession = null
+  emitTripSaved(trip)
   return trip
 }
 

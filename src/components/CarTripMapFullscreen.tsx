@@ -20,11 +20,15 @@ export function CarTripMapFullscreen({ trip, open, onClose }: Props) {
 
   useEffect(() => {
     if (!open) return
+    document.documentElement.dataset.driveMapFs = "1"
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose()
     }
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    return () => {
+      delete document.documentElement.dataset.driveMapFs
+      window.removeEventListener("keydown", onKey)
+    }
   }, [open, onClose])
 
   if (!open) return null
