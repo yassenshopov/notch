@@ -23,6 +23,7 @@ Add to `.env` (same values for Vite and Electron):
 VITE_CLERK_PUBLISHABLE_KEY=pk_test_...
 VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+# or NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (same values)
 
 # Optional aliases (Electron main reads either form)
 SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
@@ -32,6 +33,31 @@ SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 Keep `DATABASE_URL` for migrations and background sync. Do **not** put the service role or DB password in the renderer.
 
 **Android (Capacitor):** after changing env, run `npm run build:android` and reinstall. In the Clerk Dashboard, add **`https://localhost`** under **Paths → Allowed redirect URLs** (Capacitor uses `androidScheme: https`). Sign-in is in the app header and under **Car → Travel → Account**.
+
+**Android read-only integrations:** when signed in, the phone reads `app_kv_snapshots` via RLS:
+
+| namespace | kind | Source on desktop |
+|-----------|------|-------------------|
+| `spotify` | `now_playing` | Electron Spotify poll |
+| `calendar` | `default` | Google Calendar sync |
+| `github` | `status` | Mirrored from `github_snapshots` on each status write |
+| `strava` | `status` | Mirrored from `strava_status_snapshot` on each status write |
+
+Open Notch on desktop (signed in) periodically so KV rows refresh; pull-to-refresh on the phone re-fetches from Supabase.
+
+**Electron (desktop):** Notch uses `@clerk/electron` so the session survives app restarts (tokens are encrypted in `%APPDATA%\\notch`). The packaged UI loads from **`notch://app`** instead of `file://`.
+
+1. **Configure → Native applications** — turn on **Native API** (required for `@clerk/electron`). Under **Allowlist for mobile SSO redirect** (or redirect allowlist), add **`notch://app`** so Google/GitHub OAuth can return to the desktop app.
+2. **Allowed origins** — there is no dashboard field; set them with the **Secret key** from [API keys](https://dashboard.clerk.com) (never commit it):
+
+   ```bash
+   curl -X PATCH https://api.clerk.com/v1/instance \
+     -H "Authorization: Bearer $CLERK_SECRET_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"allowed_origins":["notch://app","http://127.0.0.1:5173"]}'
+   ```
+
+   `allowed_origins` replaces the whole list, so include every origin you need. OAuth deep links use the `notch://` scheme.
 
 ## 4. Runtime behavior
 

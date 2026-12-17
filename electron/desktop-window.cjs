@@ -1,4 +1,6 @@
 const path = require("path")
+const { clerkRendererOrigin } = require("./clerk-electron.cjs")
+const { packagedRendererUrl } = require("./renderer-protocol.cjs")
 
 /** @typedef {import('electron').BrowserWindow} BrowserWindow */
 
@@ -61,7 +63,7 @@ function createDesktopWindowManager(deps) {
         preload: preloadPath,
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: true,
+        sandbox: false,
       },
     })
 
@@ -74,17 +76,20 @@ function createDesktopWindowManager(deps) {
     })
 
     const url = desktopLoadUrl(panelId)
-    const distIndex = path.join(path.dirname(preloadPath), "../dist/index.html")
-    const distOpts = { hash: `/desktop/${panelId}`, ...(distLoadOptions?.() ?? {}) }
+    const distOpts = {
+      hash: `/desktop/${panelId}`,
+      query: distLoadOptions?.()?.query,
+    }
+    const packagedUrl = packagedRendererUrl(clerkRendererOrigin(), distOpts)
     if (isDev()) {
       desktopWindow.loadURL(url).catch((err) => {
         console.error("[notch] desktop window Vite load failed", err)
         if (allowDistFallback?.()) {
-          desktopWindow?.loadFile(distIndex, distOpts)
+          desktopWindow?.loadURL(packagedUrl)
         }
       })
     } else {
-      desktopWindow.loadFile(distIndex, distOpts)
+      desktopWindow.loadURL(packagedUrl)
     }
 
     return { ok: true, reused: false }

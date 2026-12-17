@@ -1,4 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron")
+const { exposeClerkBridge } = require("@clerk/electron/preload")
+
+exposeClerkBridge()
 
 const verifyExpandBridge =
   process.env.NOTCH_VERIFY_EXPAND === "1"

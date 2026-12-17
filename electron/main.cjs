@@ -17,6 +17,15 @@ const {
   shell,
   ipcMain,
 } = require("electron")
+
+const electronDev =
+  process.env.ELECTRON_DEV === "1" || process.env.ELECTRON_DEV === "true"
+app.setName(electronDev ? "notch-dev" : "notch")
+app.setPath(
+  "userData",
+  path.join(app.getPath("appData"), electronDev ? "notch-dev" : "notch"),
+)
+
 require("./process-guards.cjs").hardenAgainstElectronDialog()
 const settingsStore = require("./settings-store.cjs")
 const db = require("./db.cjs")
@@ -32,6 +41,16 @@ const {
 const { registerWallpaperIpc } = require("./ipc/register-wallpaper.cjs")
 const { registerNotchWindowIpc } = require("./ipc/register-notch-window.cjs")
 const { registerServicesIpc } = require("./ipc/register-services.cjs")
+const {
+  initClerkElectron,
+  cleanupClerkElectron,
+  clerkRendererOrigin,
+  RENDERER_SCHEME,
+} = require("./clerk-electron.cjs")
+const {
+  registerPackagedRendererProtocol,
+  packagedRendererUrl,
+} = require("./renderer-protocol.cjs")
 
 const { runWallpaperRegenerate } = registerWallpaperIpc(settingsStore, wallpaperLocalDateKey)
 
@@ -102,15 +121,39 @@ function restartApp() {
   app.exit(0)
 }
 
-// Avoid a second instance on login / double-click / taskbar pin
-const gotLock = app.requestSingleInstanceLock()
-if (!gotLock) {
-  app.quit()
-} else {
-  app.on("second-instance", () => {
-    showNotch()
-  })
+// Avoid a second instance on login / double-click / taskbar pin (dev may run beside an installed copy)
+const singleInstanceEnabled = !electronDev
+let gotLock = true
+if (singleInstanceEnabled) {
+  gotLock = app.requestSingleInstanceLock()
+  if (!gotLock) {
+    console.error(
+      "[notch] Another instance is already running. Tray icon → Quit, then try again.",
+    )
+    app.quit()
+  } else {
+    app.on("second-instance", () => {
+      showNotch()
+    })
+  }
 }
+
+/** Clerk session tokens (encrypted in userData); must run before app.whenReady(). */
+const clerkBridge =
+  gotLock || !singleInstanceEnabled
+    ? initClerkElectron({
+        // Main process owns the lock when singleInstanceEnabled; never let Clerk acquire a second one.
+        manageSingleInstanceLock: false,
+      })
+    : null
+if (clerkBridge && !clerkBridge.isPrimaryInstance) {
+  gotLock = false
+  app.quit()
+}
+
+app.on("before-quit", () => {
+  cleanupClerkElectron()
+})
 
 function sendPlacementToRenderer() {
   if (!mainWindow?.webContents) return
@@ -168,7 +211,8 @@ function createWindow() {
       preload: PRELOAD_PATH,
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      // Clerk preload must require @clerk/electron/preload (not available in sandboxed preloads).
+      sandbox: false,
     },
   })
 
@@ -177,20 +221,23 @@ function createWindow() {
   // Collapsed shell is pill-sized — keep it fully clickable (no passthrough)
   mainWindow.setIgnoreMouseEvents(false)
 
-  const distIndex = uiBundle.DIST_INDEX
   const distOpts = uiBundle.distLoadOptions()
 
   if (rendererUsesVite) {
     mainWindow.loadURL("http://127.0.0.1:5173/").catch((err) => {
       console.error("[notch] Vite load failed:", err)
       if (uiBundle.allowDistFallbackInDev()) {
-        mainWindow?.loadFile(distIndex, distOpts)
+        mainWindow?.loadURL(
+          packagedRendererUrl(clerkRendererOrigin(), { query: distOpts.query }),
+        )
       }
     })
   } else {
-    mainWindow.loadFile(distIndex, distOpts).catch((err) => {
-      console.error("[notch] Failed to load UI. Run `npm run build` first.", err)
-    })
+    mainWindow
+      .loadURL(packagedRendererUrl(clerkRendererOrigin(), { query: distOpts.query }))
+      .catch((err) => {
+        console.error("[notch] Failed to load UI. Run `npm run build` first.", err)
+      })
   }
 
   mainWindow.webContents.on("did-fail-load", (_event, code, desc, url, isMainFrame) => {
@@ -198,7 +245,9 @@ function createWindow() {
     console.error("[notch] did-fail-load", { code, desc, url })
     if (rendererUsesVite && String(url).includes("127.0.0.1:5173")) {
       if (uiBundle.allowDistFallbackInDev()) {
-        mainWindow?.loadFile(distIndex, distOpts)
+        mainWindow?.loadURL(
+          packagedRendererUrl(clerkRendererOrigin(), { query: distOpts.query }),
+        )
       } else {
         console.error("[notch] Vite unavailable — not loading stale dist (set NOTCH_ALLOW_DIST_FALLBACK=1 to override).")
       }
@@ -418,6 +467,9 @@ if (gotLock) {
     startCursorTrayPoll()
     const bundle = await uiBundle.resolveUiBundle(app)
     rendererUsesVite = bundle.useVite
+    if (!rendererUsesVite) {
+      registerPackagedRendererProtocol(RENDERER_SCHEME)
+    }
     console.info(
       `[notch] renderer=${bundle.source}${bundle.staleDist ? " (dist stale — rebuild or use npm run dev)" : ""}`,
     )

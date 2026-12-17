@@ -1,4 +1,4 @@
-import { Show, SignInButton, SignUpButton, UserButton, useAuth } from "@clerk/react"
+import { Show, SignInButton, SignUpButton, UserButton, useAuth } from "../lib/clerk-ui"
 import { ClerkConfigBanner, useClerkMobileAuth } from "../context/ClerkMobileAuthContext"
 import { isClerkConfigured } from "../lib/clerk-config"
 import { isMobileNotch } from "../lib/platform/runtime"

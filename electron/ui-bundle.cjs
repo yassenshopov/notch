@@ -101,14 +101,15 @@ async function resolveUiBundle(electronApp) {
     return cachedInfo
   }
 
-  if (forceFlag("NOTCH_FORCE_DIST")) {
+  const devElectron = forceFlag("ELECTRON_DEV")
+  if (forceFlag("NOTCH_FORCE_DIST") && !devElectron) {
     cachedInfo = { useVite: false, distIndex, staleDist, builtAt, source: "dist", unpackaged: true }
     return cachedInfo
   }
 
   const wantVite =
     forceFlag("NOTCH_FORCE_VITE") ||
-    forceFlag("ELECTRON_DEV") ||
+    devElectron ||
     (process.env.NODE_ENV === "development" && !forceFlag("NOTCH_FORCE_DIST"))
 
   let viteUp = false
