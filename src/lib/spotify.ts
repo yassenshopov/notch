@@ -1,3 +1,5 @@
+import { isClerkSupabaseConfigured } from "./clerk-supabase"
+
 export type SpotifyTrack = {
   id: string
   name: string
@@ -30,10 +32,24 @@ export type SpotifyRecentItem = {
 }
 
 export async function fetchSpotifyStatus(): Promise<SpotifyStatus> {
-  if (!window.notch?.spotify) {
-    return { connected: false, configured: false, isPlaying: false, track: null }
+  if (window.notch?.spotify) {
+    return window.notch.spotify.status()
   }
-  return window.notch.spotify.status()
+  const { canReadIntegrationsFromSupabase, readSpotifyStatusFromSupabase } = await import(
+    "./mobile-supabase-read"
+  )
+  if (canReadIntegrationsFromSupabase()) {
+    const remote = await readSpotifyStatusFromSupabase()
+    if (remote) return remote
+    return {
+      connected: false,
+      configured: isClerkSupabaseConfigured(),
+      isPlaying: false,
+      track: null,
+      error: "sync_pending",
+    }
+  }
+  return { connected: false, configured: false, isPlaying: false, track: null }
 }
 
 export async function connectSpotify(): Promise<SpotifyStatus> {

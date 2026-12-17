@@ -26,6 +26,10 @@ import { GitHubNotificationsMenu } from "./GitHubNotificationsMenu"
 import { maskLogin, usePrivacyMode } from "../lib/privacy"
 import { GitHubPanelDesktopSkeleton } from "./desktop/DesktopSkeleton"
 import { readDesktopRouteFromLocation } from "../lib/desktop-route"
+import { hasElectronBridge } from "../lib/platform/electron-bridge"
+import { isMobileNotch } from "../lib/platform/runtime"
+import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
+import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
 
 type Props = {
   status: GitHubStatus
@@ -105,13 +109,27 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
     )
   }
 
+  const mobileReadOnly = isMobileNotch() && !hasElectronBridge()
+  const supabaseMeta =
+    "fromSupabase" in status && status.fromSupabase
+      ? {
+          fromSupabase: true as const,
+          syncedAt: "syncedAt" in status ? (status.syncedAt as number | null) : null,
+          stale: "stale" in status ? Boolean(status.stale) : false,
+        }
+      : null
+
   if (!status.connected) {
     return (
-      <div className="flex h-full flex-col items-center justify-center px-4 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
         <p className="text-[15px] font-semibold">GitHub</p>
-        <p className="mt-2 text-[12px] text-red-400">
-          {status.error ?? status.message ?? "Could not connect"}
-        </p>
+        {mobileReadOnly && status.error === "sync_pending" ? (
+          <MobileKvPendingNotice integration="GitHub" className="w-full max-w-sm" />
+        ) : (
+          <p className="text-[12px] text-red-400">
+            {status.error ?? status.message ?? "Could not connect"}
+          </p>
+        )}
       </div>
     )
   }
@@ -293,6 +311,7 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
       onClick={(e) => e.stopPropagation()}
     >
       {header}
+      {supabaseMeta ? <MobileSupabaseSyncNote meta={supabaseMeta} className="mb-2 px-0.5" /> : null}
       <div className="mb-4">
         <GitHubTodayPanel
           weeks={status.contributions?.weeks ?? []}

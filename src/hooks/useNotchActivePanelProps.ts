@@ -15,6 +15,7 @@ type PanelProps = ComponentProps<typeof NotchActivePanel>
 export function useNotchActivePanelProps(
   activePanel: NotchPanel,
   mode: "desktop" | "expanded" | "collapsed",
+  options?: { onNavigatePanel?: (panel: NotchPanel) => void },
 ): PanelProps {
   const settings = useSettings()
   const [connecting, setConnecting] = useState(false)
@@ -93,6 +94,7 @@ export function useNotchActivePanelProps(
   return useMemo(
     () => ({
       activePanel,
+      onNavigatePanel: options?.onNavigatePanel,
       expanded,
       settings,
       data,
@@ -173,6 +175,7 @@ export function useNotchActivePanelProps(
     }),
     [
       activePanel,
+      options?.onNavigatePanel,
       expanded,
       settings,
       data,

@@ -19,6 +19,11 @@ import { CalendarDesktopView } from "./desktop/CalendarDesktopView"
 import { CalendarEventDetailModal } from "./desktop/CalendarEventDetailModal"
 import { CalendarEventRow } from "./CalendarEventRow"
 import { CalendarPanelDesktopSkeleton } from "./desktop/DesktopSkeleton"
+import { hasElectronBridge } from "../lib/platform/electron-bridge"
+import { isMobileNotch } from "../lib/platform/runtime"
+import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
+import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
+import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
 
@@ -89,6 +94,8 @@ export function CalendarPanel({
     )
   }
 
+  const mobileCalendar = isMobileNotch() && !hasElectronBridge()
+
   if (!snapshot.configured) {
     return (
       <div
@@ -96,13 +103,26 @@ export function CalendarPanel({
         onClick={(e) => e.stopPropagation()}
       >
         <p className="text-[15px] font-semibold tracking-tight">Calendar</p>
-        <p className="mt-2 text-[12px] text-black/45 dark:text-white/45">
-          Add Google OAuth credentials to <span className="font-medium">.env</span> and restart
-          Notch.
-        </p>
+        {mobileCalendar ? (
+          <MobileIntegrationNotice integration="Google Calendar" className="mt-3 w-full text-left" />
+        ) : (
+          <p className="mt-2 text-[12px] text-black/45 dark:text-white/45">
+            Add Google OAuth credentials to <span className="font-medium">.env</span> and restart
+            Notch.
+          </p>
+        )}
       </div>
     )
   }
+
+  const supabaseMeta =
+    "fromSupabase" in snapshot && snapshot.fromSupabase
+      ? {
+          fromSupabase: true as const,
+          syncedAt: "syncedAt" in snapshot ? (snapshot.syncedAt as number | null) : null,
+          stale: "stale" in snapshot ? Boolean(snapshot.stale) : false,
+        }
+      : null
 
   if (!snapshot.connected) {
     return (
@@ -111,10 +131,16 @@ export function CalendarPanel({
         onClick={(e) => e.stopPropagation()}
       >
         <p className="text-[15px] font-semibold tracking-tight">Calendar</p>
-        <p className="text-[12px] text-black/45 dark:text-white/45">
-          {snapshot.error ?? "Connect your Google account to see upcoming events."}
-        </p>
-        {onConnect ? (
+        {mobileCalendar && snapshot.error === "sync_pending" ? (
+          <MobileKvPendingNotice integration="Calendar" className="w-full max-w-sm text-left" />
+        ) : mobileCalendar ? (
+          <MobileIntegrationNotice integration="Google Calendar" className="w-full text-left" />
+        ) : (
+          <p className="text-[12px] text-black/45 dark:text-white/45">
+            {snapshot.error ?? "Connect your Google account to see upcoming events."}
+          </p>
+        )}
+        {onConnect && !mobileCalendar ? (
           <button
             type="button"
             disabled={connecting}
@@ -257,7 +283,8 @@ export function CalendarPanel({
           ) : null}
         </div>
       </PanelPageHeader>
-      {snapshot.error ? (
+      {supabaseMeta ? <MobileSupabaseSyncNote meta={supabaseMeta} className="mb-2 px-0.5" /> : null}
+      {snapshot.error && snapshot.error !== "sync_pending" ? (
         <p className="mb-3 text-[12px] text-red-400">{snapshot.error}</p>
       ) : null}
       <div className="mb-4">{monthNav}</div>

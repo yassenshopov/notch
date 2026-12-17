@@ -46,6 +46,7 @@ import { OverviewPanelsSettingsModal } from "./OverviewPanelsSettingsModal"
 import { DesktopOverviewPanelSkeleton, SkeletonBlock } from "./DesktopSkeleton"
 
 type Props = {
+  compact?: boolean
   onNavigate: (panel: NotchPanel) => void
   weather: WeatherSnapshot | null
   weatherLoading: boolean
@@ -106,6 +107,7 @@ function pairSpan(both: boolean, primary: boolean): BentoCol {
 
 export function DesktopOverviewPanel(props: Props) {
   const {
+    compact = false,
     onNavigate,
     weather,
     weatherLoading,
@@ -191,14 +193,34 @@ export function DesktopOverviewPanel(props: Props) {
   }
 
   return (
-    <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
-      <header className="relative mb-6 flex items-start justify-between gap-4">
+    <div
+      className={cn(
+        "space-y-2",
+        compact && "notch-scroll h-full min-h-0 pr-1",
+      )}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <header
+        className={cn("relative flex items-start justify-between gap-4", compact ? "mb-4" : "mb-6")}
+      >
         <div className="min-w-0 pr-10">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-black/40 dark:text-white/40">
             {formatOverviewDate()}
           </p>
-          <h1 className="mt-1 text-[26px] font-semibold tracking-tight">{overviewGreeting()}</h1>
-          <p className="mt-1 text-[13px] text-black/45 dark:text-white/45">
+          <h1
+            className={cn(
+              "mt-1 font-semibold tracking-tight",
+              compact ? "text-[22px]" : "text-[26px]",
+            )}
+          >
+            {overviewGreeting()}
+          </h1>
+          <p
+            className={cn(
+              "mt-1 text-black/45 dark:text-white/45",
+              compact ? "text-[12px]" : "text-[13px]",
+            )}
+          >
             {enabled.size === 0
               ? "No panels selected — open settings to show cards."
               : insights.length > 0

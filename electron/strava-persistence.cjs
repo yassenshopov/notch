@@ -230,6 +230,8 @@ async function readStatusSnapshot() {
   return { payload, syncedAt: fileSyncedAt }
 }
 
+const kv = require("./snapshot-kv.cjs")
+
 async function writeStatusSnapshot(athleteId, payload) {
   if (athleteId == null || !payload) return
   const key = String(athleteId)
@@ -254,6 +256,7 @@ async function writeStatusSnapshot(athleteId, payload) {
   } catch (err) {
     console.warn("[notch] strava writeStatusSnapshot (db) failed:", err?.message || err)
   }
+  void kv.write("strava", "status", payload).catch(() => {})
 }
 
 async function clearStravaCache() {

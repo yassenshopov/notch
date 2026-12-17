@@ -422,6 +422,30 @@ export async function fetchStravaActivityStreams(
 export async function fetchStravaStatus(options?: { force?: boolean }): Promise<StravaStatus> {
   const bridge = window.notch?.strava
   if (!bridge) {
+    const { canReadIntegrationsFromSupabase, readStravaStatusFromSupabase } = await import(
+      "./mobile-supabase-read"
+    )
+    if (canReadIntegrationsFromSupabase()) {
+      const remote = await readStravaStatusFromSupabase()
+      if (remote) return remote
+      const { isClerkSupabaseConfigured } = await import("./clerk-supabase")
+      return {
+        configured: isClerkSupabaseConfigured(),
+        connected: false,
+        login: null,
+        avatarUrl: null,
+        athleteId: null,
+        stats: null,
+        streak: null,
+        calendar: null,
+        calendarActivities: [],
+        heatmap: null,
+        featuredActivity: null,
+        activities: [],
+        monthDistance: 0,
+        error: "sync_pending",
+      }
+    }
     return {
       configured: false,
       connected: false,

@@ -13,6 +13,11 @@ import { SpotifyLyrics } from "./SpotifyLyrics"
 import { SpotifyListenHistory } from "./SpotifyListenHistory"
 import { SpotifyLibraryHero } from "./SpotifyLibraryHero"
 import { useSpotifyInsights } from "../hooks/useSpotifyInsights"
+import { hasElectronBridge } from "../lib/platform/electron-bridge"
+import { isMobileNotch } from "../lib/platform/runtime"
+import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
+import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
+import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
 
 type Props = {
   status: SpotifyStatus
@@ -56,15 +61,21 @@ export function SpotifyPanel({
     durationMs: duration,
   })
 
+  const mobileReadOnly = isMobileNotch() && !hasElectronBridge()
+
   if (!status.configured) {
     return (
       <EmptyState
         title="Spotify"
         body={
-          <>
-            Add your Spotify keys to <span className="font-medium">.env</span> to enable Now
-            Playing.
-          </>
+          mobileReadOnly ? (
+            <MobileIntegrationNotice integration="Spotify" className="mt-3 text-left" />
+          ) : (
+            <>
+              Add your Spotify keys to <span className="font-medium">.env</span> to enable Now
+              Playing.
+            </>
+          )
         }
       />
     )
@@ -74,18 +85,28 @@ export function SpotifyPanel({
     return (
       <EmptyState
         title="Spotify"
-        body="Connect once to show what’s playing in the notch."
+        body={
+          mobileReadOnly && status.error === "sync_pending" ? (
+            <MobileKvPendingNotice integration="Spotify" className="mt-3" />
+          ) : mobileReadOnly ? (
+            <MobileIntegrationNotice integration="Spotify" className="mt-3 text-left" />
+          ) : (
+            "Connect once to show what’s playing in the notch."
+          )
+        }
         action={
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onConnect()
-            }}
-            className="rounded-full bg-[#111] px-5 py-2.5 text-[13px] font-semibold text-white dark:bg-white dark:text-[#111]"
-          >
-            {connecting ? "Waiting…" : "Connect Spotify"}
-          </button>
+          mobileReadOnly ? undefined : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onConnect()
+              }}
+              className="rounded-full bg-[#111] px-5 py-2.5 text-[13px] font-semibold text-white dark:bg-white dark:text-[#111]"
+            >
+              {connecting ? "Waiting…" : "Connect Spotify"}
+            </button>
+          )
         }
       />
     )
@@ -100,6 +121,19 @@ export function SpotifyPanel({
         onAction={onAction}
         onPlayUri={onPlayUri}
         libraryHero={libraryHero}
+        mobileReadOnly={mobileReadOnly}
+        supabaseMeta={
+          "fromSupabase" in status && status.fromSupabase
+            ? {
+                fromSupabase: true as const,
+                syncedAt:
+                  "syncedAt" in status && typeof status.syncedAt === "number"
+                    ? status.syncedAt
+                    : null,
+                stale: "stale" in status ? Boolean(status.stale) : undefined,
+              }
+            : undefined
+        }
       />
     )
   }
@@ -107,6 +141,15 @@ export function SpotifyPanel({
   const progress = Math.min(duration, status.progressMs ?? 0)
   const pct = duration > 0 ? (progress / duration) * 100 : 0
   const themed = Boolean(palette)
+  const supabaseMeta =
+    "fromSupabase" in status && status.fromSupabase
+      ? {
+          fromSupabase: true as const,
+          syncedAt:
+            "syncedAt" in status && typeof status.syncedAt === "number" ? status.syncedAt : null,
+          stale: "stale" in status ? Boolean(status.stale) : undefined,
+        }
+      : undefined
 
   const style = palette
     ? ({
@@ -120,6 +163,7 @@ export function SpotifyPanel({
 
   const nowPlaying = (
     <div className={cn("flex min-h-0 flex-col pb-2", desktop && "h-full")} style={style}>
+      {supabaseMeta ? <MobileSupabaseSyncNote meta={supabaseMeta} className="mb-2 px-0.5" /> : null}
       <header className="flex shrink-0 items-center justify-between gap-3 pr-10 lg:pr-0">
         <p
           className={cn(
@@ -247,37 +291,43 @@ export function SpotifyPanel({
             <span>{formatMs(duration)}</span>
           </div>
 
-          <div className="mt-5 flex items-center justify-center gap-6">
-            <Control
-              label="Previous"
-              themed={themed}
-              onClick={() => onAction("previous")}
-              icon={<SkipBack className="size-[18px]" strokeWidth={1.75} />}
-            />
-            <Control
-              label={status.isPlaying ? "Pause" : "Play"}
-              primary
-              themed={themed}
-              onClick={() => onAction(status.isPlaying ? "pause" : "play")}
-              icon={
-                status.isPlaying ? (
-                  <Pause className="size-5" strokeWidth={1.75} fill="currentColor" />
-                ) : (
-                  <Play
-                    className="size-5 translate-x-[1px]"
-                    strokeWidth={1.75}
-                    fill="currentColor"
-                  />
-                )
-              }
-            />
-            <Control
-              label="Next"
-              themed={themed}
-              onClick={() => onAction("next")}
-              icon={<SkipForward className="size-[18px]" strokeWidth={1.75} />}
-            />
-          </div>
+          {mobileReadOnly ? (
+            <p className="mt-5 text-center text-[11px] text-white/45">
+              View only on phone — playback is controlled from desktop Notch or the Spotify app.
+            </p>
+          ) : (
+            <div className="mt-5 flex items-center justify-center gap-6">
+              <Control
+                label="Previous"
+                themed={themed}
+                onClick={() => onAction("previous")}
+                icon={<SkipBack className="size-[18px]" strokeWidth={1.75} />}
+              />
+              <Control
+                label={status.isPlaying ? "Pause" : "Play"}
+                primary
+                themed={themed}
+                onClick={() => onAction(status.isPlaying ? "pause" : "play")}
+                icon={
+                  status.isPlaying ? (
+                    <Pause className="size-5" strokeWidth={1.75} fill="currentColor" />
+                  ) : (
+                    <Play
+                      className="size-5 translate-x-[1px]"
+                      strokeWidth={1.75}
+                      fill="currentColor"
+                    />
+                  )
+                }
+              />
+              <Control
+                label="Next"
+                themed={themed}
+                onClick={() => onAction("next")}
+                icon={<SkipForward className="size-[18px]" strokeWidth={1.75} />}
+              />
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -333,10 +383,14 @@ function SpotifyIdlePanel({
   onAction,
   onPlayUri,
   libraryHero,
+  mobileReadOnly,
+  supabaseMeta,
 }: {
   onAction: (action: "play" | "pause" | "next" | "previous") => void
   onPlayUri: (uri: string) => void
   libraryHero?: ReactNode
+  mobileReadOnly?: boolean
+  supabaseMeta?: { fromSupabase: true; syncedAt: number | null; stale?: boolean }
 }) {
   const desktop = usePanelLayout() === "desktop"
 
@@ -351,30 +405,45 @@ function SpotifyIdlePanel({
     >
       <header className="shrink-0 pr-10">
         <p className="text-[15px] font-semibold tracking-tight">Spotify</p>
+        {supabaseMeta ? <MobileSupabaseSyncNote meta={supabaseMeta} className="mt-2 px-0.5" /> : null}
         <p className="mt-1 text-[12px] leading-relaxed text-black/45 dark:text-white/45">
-          Nothing playing — resume playback or jump back into something recent.
+          {mobileReadOnly
+            ? "Nothing playing on your synced desktop session — start music on the PC and pull to refresh."
+            : "Nothing playing — resume playback or jump back into something recent."}
         </p>
       </header>
 
-      <div className="mt-6 flex shrink-0 items-center justify-center gap-5">
-        <Control label="Previous" onClick={() => onAction("previous")} icon={<SkipBack className="size-[18px]" strokeWidth={1.75} />} />
-        <Control
-          label="Play"
-          primary
-          onClick={() => onAction("play")}
-          icon={<Play className="size-5 translate-x-[1px]" strokeWidth={1.75} fill="currentColor" />}
-        />
-        <Control label="Next" onClick={() => onAction("next")} icon={<SkipForward className="size-[18px]" strokeWidth={1.75} />} />
-      </div>
+      {mobileReadOnly ? null : (
+        <div className="mt-6 flex shrink-0 items-center justify-center gap-5">
+          <Control
+            label="Previous"
+            onClick={() => onAction("previous")}
+            icon={<SkipBack className="size-[18px]" strokeWidth={1.75} />}
+          />
+          <Control
+            label="Play"
+            primary
+            onClick={() => onAction("play")}
+            icon={<Play className="size-5 translate-x-[1px]" strokeWidth={1.75} fill="currentColor" />}
+          />
+          <Control
+            label="Next"
+            onClick={() => onAction("next")}
+            icon={<SkipForward className="size-[18px]" strokeWidth={1.75} />}
+          />
+        </div>
+      )}
 
-      <div className="mt-6 min-h-0 flex-1">
-        <SpotifyListenHistory
-          onPlayUri={onPlayUri}
-          recentLimit={6}
-          historyLimit={40}
-          className="h-full min-h-0"
-        />
-      </div>
+      {mobileReadOnly ? null : (
+        <div className="mt-6 min-h-0 flex-1">
+          <SpotifyListenHistory
+            onPlayUri={onPlayUri}
+            recentLimit={6}
+            historyLimit={40}
+            className="h-full min-h-0"
+          />
+        </div>
+      )}
     </div>
   )
 }
@@ -392,7 +461,7 @@ function EmptyState({
     <div className="flex h-full flex-col items-center justify-center gap-4 px-2 text-center">
       <div>
         <p className="text-[15px] font-semibold tracking-tight">{title}</p>
-        <p className="mt-2 text-[13px] leading-relaxed text-black/45 dark:text-white/45">{body}</p>
+        <div className="mt-2 text-[13px] leading-relaxed text-black/45 dark:text-white/45">{body}</div>
       </div>
       {action}
     </div>

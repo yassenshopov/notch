@@ -1,6 +1,7 @@
 import { Maximize2 } from "lucide-react"
 import type { NotchPanel } from "../lib/panel-routing"
 import { panelLabel } from "../lib/panel-routing"
+import { hasElectronBridge } from "../lib/platform/electron-bridge"
 import { cn } from "../lib/utils"
 
 type Props = {
@@ -9,6 +10,7 @@ type Props = {
 }
 
 export function OpenFullScaleButton({ panel, className }: Props) {
+  if (!hasElectronBridge()) return null
   return (
     <button
       type="button"

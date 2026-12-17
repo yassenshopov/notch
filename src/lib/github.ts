@@ -444,6 +444,31 @@ export async function fetchGitHubStatus(options?: {
 }): Promise<GitHubStatus> {
   const bridge = window.notch?.github
   if (!bridge) {
+    const { canReadIntegrationsFromSupabase, readGitHubStatusFromSupabase } = await import(
+      "./mobile-supabase-read"
+    )
+    if (canReadIntegrationsFromSupabase()) {
+      const remote = await readGitHubStatusFromSupabase()
+      if (remote) {
+        if (remote.contributions) {
+          remote.contributions = normalizeGitHubContributions(remote.contributions) ?? null
+        }
+        return remote
+      }
+      const { isClerkSupabaseConfigured } = await import("./clerk-supabase")
+      return {
+        configured: isClerkSupabaseConfigured(),
+        connected: false,
+        login: null,
+        avatarUrl: null,
+        profile: null,
+        notifications: [],
+        pullRequests: [],
+        contributions: null,
+        todayBreakdown: null,
+        error: "sync_pending",
+      }
+    }
     return {
       configured: false,
       connected: false,

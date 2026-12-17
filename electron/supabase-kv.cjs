@@ -2,13 +2,19 @@ const { createClient } = require("@supabase/supabase-js")
 const clerkSession = require("./clerk-session.cjs")
 
 function envUrl() {
-  return String(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim()
+  return String(
+    process.env.SUPABASE_URL ||
+      process.env.VITE_SUPABASE_URL ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      "",
+  ).trim()
 }
 
 function envPublishableKey() {
   return String(
     process.env.SUPABASE_PUBLISHABLE_KEY ||
       process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
       "",
   ).trim()
 }

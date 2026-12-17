@@ -77,3 +77,20 @@ export async function upsertCarTripToSupabase(
   if (error) return { ok: false, error: formatSupabaseClerkError(error.message) }
   return { ok: true }
 }
+
+export async function carTripExistsInSupabase(
+  client: SupabaseClient,
+  clerkUserId: string,
+  vehicleId: string,
+  tripId: string,
+): Promise<boolean> {
+  const { data, error } = await client
+    .from("car_vehicle_trips")
+    .select("trip_id")
+    .eq("clerk_user_id", clerkUserId)
+    .eq("vehicle_id", vehicleId)
+    .eq("trip_id", tripId)
+    .maybeSingle()
+  if (error) return false
+  return Boolean(data?.trip_id)
+}

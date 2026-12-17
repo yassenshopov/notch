@@ -18,6 +18,7 @@ import type { MediaSessionStatus } from "../lib/media-session"
 import type { AlbumPalette } from "../lib/album-color"
 import type { WifiSenseLiveState } from "../lib/wifi-sense"
 import { PanelLayoutContext } from "../lib/panel-layout"
+import { hasElectronBridge } from "../lib/platform/electron-bridge"
 import { OpenFullScaleButton } from "./OpenFullScaleButton"
 import { PanelPageTransition } from "./PanelPageTransition"
 import { PanelLazyFallback } from "./PanelLazyFallback"
@@ -185,10 +186,12 @@ export function NotchActivePanel(props: Props) {
     <PanelLayoutContext.Provider value={layout}>
       {layout === "compact" ? (
         <div className="flex h-full min-h-0 flex-col">
-          <div className="mb-1 flex shrink-0 justify-end">
-            <OpenFullScaleButton panel={activePanel} />
-          </div>
-          <div className="min-h-0 flex-1">{node}</div>
+          {hasElectronBridge() ? (
+            <div className="mb-1 flex shrink-0 justify-end">
+              <OpenFullScaleButton panel={activePanel} />
+            </div>
+          ) : null}
+          <div className="min-h-0 flex-1 overflow-hidden">{node}</div>
         </div>
       ) : (
         node
@@ -197,7 +200,7 @@ export function NotchActivePanel(props: Props) {
   )
 
   let body: ReactNode
-  if (activePanel === "overview" && layout === "desktop") {
+  if (activePanel === "overview") {
     if (!props.onNavigatePanel) {
       body = (
         <div className="text-[13px] text-black/45 dark:text-white/45">Today overview is desktop-only.</div>
@@ -205,6 +208,7 @@ export function NotchActivePanel(props: Props) {
     } else {
       body = (
         <DesktopOverviewPanel
+          compact={layout === "compact"}
           onNavigate={props.onNavigatePanel}
           weather={data}
           weatherLoading={props.weatherLoading}

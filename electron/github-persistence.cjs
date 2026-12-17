@@ -2,6 +2,7 @@ const fs = require("fs")
 const path = require("path")
 const { app } = require("electron")
 const db = require("./db.cjs")
+const kv = require("./snapshot-kv.cjs")
 
 function cachePath() {
   return path.join(app.getPath("userData"), "github-db-cache.json")
@@ -138,7 +139,7 @@ async function writeSnapshot(login, kind, payload) {
 async function writeStatusBundle(bundle) {
   const login = bundle?.login
   if (!login) return
-  await writeSnapshot(login, "status", {
+  const payload = {
     login: bundle.login,
     avatarUrl: bundle.avatarUrl ?? null,
     profile: bundle.profile ?? null,
@@ -148,7 +149,9 @@ async function writeStatusBundle(bundle) {
     todayBreakdown: bundle.todayBreakdown ?? null,
     insights: bundle.insights ?? undefined,
     savedAt: Date.now(),
-  })
+  }
+  await writeSnapshot(login, "status", payload)
+  void kv.write("github", "status", payload).catch(() => {})
 }
 
 function statusPayloadFromBundle(bundle, meta = {}) {

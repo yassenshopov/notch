@@ -6,6 +6,8 @@ import {
   type PollenGrains,
   type PollenType,
 } from "./air-quality"
+import { Capacitor } from "@capacitor/core"
+import { Geolocation } from "@capacitor/geolocation"
 import { DEFAULT_WEATHER_LOCATION } from "../config/default-location"
 import { getSettings } from "../config/settings-store"
 import { cached } from "./request-cache"
@@ -179,6 +181,30 @@ function pointAt(hourly: HourlyBags, i: number, aq: AirQualityPayload | null): H
   }
 }
 
+async function resolveDeviceGeolocation(): Promise<GeoResult | null> {
+  if (Capacitor.getPlatform() !== "android") return null
+  try {
+    let perm = await Geolocation.checkPermissions()
+    if (perm.location !== "granted") {
+      perm = await Geolocation.requestPermissions()
+    }
+    if (perm.location !== "granted") return null
+    const pos = await Geolocation.getCurrentPosition({
+      enableHighAccuracy: true,
+      timeout: 14_000,
+      maximumAge: 120_000,
+    })
+    return {
+      latitude: pos.coords.latitude,
+      longitude: pos.coords.longitude,
+      label: "Current location",
+      countryCode: DEFAULT_WEATHER_LOCATION.countryCode,
+    }
+  } catch {
+    return null
+  }
+}
+
 async function resolveLocation(force = false): Promise<GeoResult> {
   const settings = getSettings()
   if (settings.location.mode === "manual") {
@@ -193,9 +219,13 @@ async function resolveLocation(force = false): Promise<GeoResult> {
   }
 
   return cached(
-    "weather:geo:ip",
+    Capacitor.getPlatform() === "android" ? "weather:geo:device" : "weather:geo:ip",
     { ttlMs: GEO_TTL_MS, staleMs: GEO_STALE_MS, force },
     async () => {
+      if (settings.location.mode === "auto" && Capacitor.getPlatform() === "android") {
+        const device = await resolveDeviceGeolocation()
+        if (device) return device
+      }
       try {
         const res = await fetch("https://ipapi.co/json/")
         if (res.ok) {

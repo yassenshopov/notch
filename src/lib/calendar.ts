@@ -89,9 +89,26 @@ export function filterEventsByHiddenCalendars(
 export async function fetchCalendarSnapshot(options?: {
   force?: boolean
 }): Promise<CalendarSnapshot> {
+  void options
   try {
-    const snap = await window.notch?.calendar?.snapshot(options)
-    return snap ?? emptySnapshot
+    if (window.notch?.calendar?.snapshot) {
+      const snap = await window.notch.calendar.snapshot(options)
+      return snap ?? emptySnapshot
+    }
+    const { canReadIntegrationsFromSupabase, readCalendarFromSupabase } = await import(
+      "./mobile-supabase-read"
+    )
+    if (canReadIntegrationsFromSupabase()) {
+      const remote = await readCalendarFromSupabase()
+      if (remote) return remote
+      const { isClerkSupabaseConfigured } = await import("./clerk-supabase")
+      return {
+        ...emptySnapshot,
+        configured: isClerkSupabaseConfigured(),
+        error: "sync_pending",
+      }
+    }
+    return emptySnapshot
   } catch {
     return { ...emptySnapshot, error: "calendar_error" }
   }

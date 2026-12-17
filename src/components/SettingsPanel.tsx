@@ -19,6 +19,8 @@ import { PanelPageHeader } from "./desktop/PanelPageHeader"
 import { SegmentedControl } from "./SegmentedControl"
 import { YearWallpaperPreview } from "./YearWallpaperPreview"
 import { ClerkAuthControls } from "./ClerkAuthControls"
+import { isMobileNotch } from "../lib/platform/runtime"
+import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
 
 type Props = {
   spotifyConnected: boolean
@@ -57,6 +59,7 @@ export function SettingsPanel({
 }: Props) {
   const s = useSettings()
   const desktop = usePanelLayout() === "desktop"
+  const mobile = isMobileNotch()
   const dark = useTheme()
   const year = new Date().getFullYear()
   const wallpaper = mergeYearWallpaper(s.yearWallpaper)
@@ -109,25 +112,40 @@ export function SettingsPanel({
       <PanelPageHeader className="mb-5">
         <p className="text-[15px] font-semibold tracking-tight">Settings</p>
         <p className="mt-1 text-[12px] text-black/45 dark:text-white/45">
-          Grouped by topic — general, island, integrations, and servers.
+          {mobile
+            ? "Phone-friendly preferences — island & desktop wallpaper live in desktop Notch."
+            : "Grouped by topic — general, island, integrations, and servers."}
         </p>
       </PanelPageHeader>
+
+      {mobile ? (
+        <MobileIntegrationNotice
+          integration="Integrations"
+          title="Desktop OAuth"
+          className="mb-4 text-left"
+        >
+          Spotify, GitHub, Google Calendar, and Strava connect in desktop Notch. Here you can tune
+          units, location, privacy, and account sync.
+        </MobileIntegrationNotice>
+      ) : null}
 
       <SettingsShell>
         <SettingsGroupLabel title="General" />
 
         <SettingsTile col={6}>
           <Section title="App" description="Startup, appearance, clock, and motion.">
-            <Row label="Launch at login">
-              <Segmented
-                value={s.launchAtLogin ? "on" : "off"}
-                options={[
-                  { value: "on", label: "On" },
-                  { value: "off", label: "Off" },
-                ]}
-                onChange={(v) => void updateSettings({ launchAtLogin: v === "on" })}
-              />
-            </Row>
+            {!mobile ? (
+              <Row label="Launch at login">
+                <Segmented
+                  value={s.launchAtLogin ? "on" : "off"}
+                  options={[
+                    { value: "on", label: "On" },
+                    { value: "off", label: "Off" },
+                  ]}
+                  onChange={(v) => void updateSettings({ launchAtLogin: v === "on" })}
+                />
+              </Row>
+            ) : null}
             <Row label="Theme">
               <Segmented
                 value={s.theme}
@@ -466,6 +484,8 @@ export function SettingsPanel({
           </Section>
         </SettingsTile>
 
+        {!mobile ? (
+          <>
         <SettingsGroupLabel title="Island" />
 
         <SettingsTile col={12}>
@@ -582,6 +602,8 @@ export function SettingsPanel({
             </div>
           </Section>
         </SettingsTile>
+          </>
+        ) : null}
 
         <SettingsGroupLabel title="Account" />
 
@@ -927,6 +949,8 @@ export function SettingsPanel({
           </Section>
         </SettingsTile>
 
+        {!mobile ? (
+          <>
         <SettingsGroupLabel title="Personalization" />
 
         <SettingsTile col={12}>
@@ -1203,6 +1227,8 @@ export function SettingsPanel({
         </div>
           </Section>
         </SettingsTile>
+          </>
+        ) : null}
       </SettingsShell>
 
       <div className="mt-auto pt-4 pb-1">
