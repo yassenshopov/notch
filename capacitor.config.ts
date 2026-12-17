@@ -12,6 +12,11 @@ const config: CapacitorConfig = {
     backgroundColor: "#0a0a0a",
   },
   plugins: {
+    SplashScreen: {
+      launchAutoHide: false,
+      androidSplashResourceName: "splash",
+      backgroundColor: "#0a0a0a",
+    },
     Geolocation: {
       backgroundPermissionRationale: {
         title: "Allow location during drives",
