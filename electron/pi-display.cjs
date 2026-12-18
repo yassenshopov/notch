@@ -1,4 +1,5 @@
 const { execSshRemote } = require("./ssh-server-stats.cjs")
+const { normalizeSshHost } = require("./ssh-host-policy.cjs")
 
 const DISPLAY_PORT = 8
 const DEFAULT_HOST = "pi"
@@ -12,8 +13,8 @@ function sshHost() {
 }
 
 function resolveHosts(options = {}) {
-  const primary =
-    typeof options.host === "string" && options.host.trim() ? options.host.trim() : sshHost()
+  const fromSettings = normalizeSshHost(options.settingsHost)
+  const primary = fromSettings ?? sshHost()
   const seen = new Set()
   const hosts = []
   for (const h of [...FALLBACK_HOSTS, primary]) {

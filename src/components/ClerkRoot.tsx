@@ -26,10 +26,16 @@ function ClerkElectronDiagnostics() {
   return null
 }
 
+const ELECTRON_REDIRECT_PROTOCOLS = ["notch:", "http:", "https:"]
+
 export function ClerkRoot({ publishableKey, children }: Props) {
   if (isElectronNotch()) {
     return (
-      <ElectronClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
+      <ElectronClerkProvider
+        publishableKey={publishableKey}
+        afterSignOutUrl="/"
+        allowedRedirectProtocols={ELECTRON_REDIRECT_PROTOCOLS}
+      >
         <ClerkElectronDiagnostics />
         {children}
       </ElectronClerkProvider>

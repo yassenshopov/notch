@@ -441,9 +441,10 @@ function registerServicesIpc(ipcMain, deps) {
 
   ipcMain.handle("mint:status", async (_event, options) => {
     try {
+      const saved = settingsStore.readSettings()
       return await mint.status({
         force: options?.force === true,
-        host: typeof options?.host === "string" ? options.host : undefined,
+        settingsHost: saved?.mint?.sshHost,
       })
     } catch (err) {
       return {
@@ -494,10 +495,11 @@ function registerServicesIpc(ipcMain, deps) {
     }
   })
 
-  ipcMain.handle("pi-display:mode", async (_event, options) => {
+  ipcMain.handle("pi-display:mode", async (_event, _options) => {
     try {
+      const saved = settingsStore.readSettings()
       return await piDisplay.getMode({
-        host: typeof options?.host === "string" ? options.host : undefined,
+        settingsHost: saved?.pi?.sshHost,
       })
     } catch (err) {
       return {
@@ -509,10 +511,11 @@ function registerServicesIpc(ipcMain, deps) {
     }
   })
 
-  ipcMain.handle("pi-display:set-mode", async (_event, mode, options) => {
+  ipcMain.handle("pi-display:set-mode", async (_event, mode, _options) => {
     try {
+      const saved = settingsStore.readSettings()
       return await piDisplay.setMode(mode, {
-        host: typeof options?.host === "string" ? options.host : undefined,
+        settingsHost: saved?.pi?.sshHost,
       })
     } catch (err) {
       return {
@@ -525,10 +528,11 @@ function registerServicesIpc(ipcMain, deps) {
     }
   })
 
-  ipcMain.handle("pi-display:now-playing", async (_event, options) => {
+  ipcMain.handle("pi-display:now-playing", async (_event, _options) => {
     try {
+      const saved = settingsStore.readSettings()
       return await piDisplay.getNowPlaying({
-        host: typeof options?.host === "string" ? options.host : undefined,
+        settingsHost: saved?.pi?.sshHost,
       })
     } catch (err) {
       return {
@@ -549,9 +553,10 @@ function registerServicesIpc(ipcMain, deps) {
 
   ipcMain.handle("pi:status", async (_event, options) => {
     try {
+      const saved = settingsStore.readSettings()
       return await pi.status({
         force: options?.force === true,
-        host: typeof options?.host === "string" ? options.host : undefined,
+        settingsHost: saved?.pi?.sshHost,
       })
     } catch (err) {
       return {
@@ -690,6 +695,45 @@ function registerServicesIpc(ipcMain, deps) {
   ipcMain.handle("calendar:redirect-uri", () => calendar.getRedirectUri())
 
   ipcMain.handle("calendar:open-url", async (_event, url) => openExternalHttpUrl(url))
+
+  ipcMain.handle("calendar:create-event", async (_event, payload) => {
+    try {
+      return await calendar.createEvent(payload)
+    } catch (err) {
+      const code = err && typeof err === "object" && "code" in err ? String(err.code) : ""
+      if (code === "not_connected") return { ok: false, error: "not_connected" }
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "create_failed",
+      }
+    }
+  })
+
+  ipcMain.handle("calendar:delete-event", async (_event, payload) => {
+    try {
+      return await calendar.deleteEvent(payload)
+    } catch (err) {
+      const code = err && typeof err === "object" && "code" in err ? String(err.code) : ""
+      if (code === "not_connected") return { ok: false, error: "not_connected" }
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "delete_failed",
+      }
+    }
+  })
+
+  ipcMain.handle("calendar:move-event", async (_event, payload) => {
+    try {
+      return await calendar.moveEvent(payload)
+    } catch (err) {
+      const code = err && typeof err === "object" && "code" in err ? String(err.code) : ""
+      if (code === "not_connected") return { ok: false, error: "not_connected" }
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "move_failed",
+      }
+    }
+  })
 
   ipcMain.handle("settings:get", () => settingsStore.readSettings())
 

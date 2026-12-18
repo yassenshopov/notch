@@ -3,6 +3,7 @@ const fs = require("fs")
 const path = require("path")
 const { promisify } = require("util")
 const kv = require("./snapshot-kv.cjs")
+const { normalizeSshHost } = require("./ssh-host-policy.cjs")
 
 const execFileAsync = promisify(execFile)
 const { hiddenExecOptions } = require("./win-subprocess.cjs")
@@ -196,8 +197,8 @@ function createSshServerStats({
   }
 
   function resolveHosts(options) {
-    const primary =
-      typeof options.host === "string" && options.host.trim() ? options.host.trim() : sshHost()
+    const fromSettings = normalizeSshHost(options.settingsHost)
+    const primary = fromSettings ?? sshHost()
     const seen = new Set()
     const hosts = []
     // LAN fallbacks first (faster at home); Tailscale primary still tried when away.

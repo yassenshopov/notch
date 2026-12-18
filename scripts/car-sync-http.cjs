@@ -18,6 +18,8 @@ const db = require("../electron/db.cjs")
 const car = require("../electron/car-persistence.cjs")
 
 const port = Number(process.env.NOTCH_CAR_SYNC_PORT || 8791)
+const bindHost = String(process.env.NOTCH_CAR_SYNC_BIND || "127.0.0.1").trim() || "127.0.0.1"
+const syncToken = String(process.env.NOTCH_CAR_SYNC_TOKEN || "").trim()
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -39,7 +41,10 @@ app.whenReady().then(async () => {
   const server = http.createServer(async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", "*")
     res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS")
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type")
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      syncToken ? "Content-Type, Authorization, X-Notch-Car-Token" : "Content-Type",
+    )
     if (req.method === "OPTIONS") {
       res.writeHead(204)
       res.end()
@@ -48,6 +53,17 @@ app.whenReady().then(async () => {
 
     const url = req.url?.split("?")[0] || ""
     if (req.method === "POST" && url === "/trips") {
+      if (syncToken) {
+        const auth = req.headers.authorization || ""
+        const headerToken = req.headers["x-notch-car-token"]
+        const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : ""
+        const provided = bearer || (typeof headerToken === "string" ? headerToken.trim() : "")
+        if (provided !== syncToken) {
+          res.writeHead(401, { "Content-Type": "application/json" })
+          res.end(JSON.stringify({ ok: false, error: "unauthorized" }))
+          return
+        }
+      }
       try {
         const raw = await readBody(req)
         const body = JSON.parse(raw)
@@ -78,7 +94,9 @@ app.whenReady().then(async () => {
     res.end()
   })
 
-  server.listen(port, "0.0.0.0", () => {
-    console.info(`[car-sync-http] listening on http://0.0.0.0:${port} (POST /trips)`)
+  server.listen(port, bindHost, () => {
+    console.info(
+      `[car-sync-http] listening on http://${bindHost}:${port} (POST /trips${syncToken ? ", token required" : ""})`,
+    )
   })
 })
