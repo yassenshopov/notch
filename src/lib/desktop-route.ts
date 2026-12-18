@@ -17,6 +17,7 @@ const PANEL_IDS = new Set<NotchPanel>([
   "pi",
   "air",
   "calendar",
+  "people",
   "controls",
   "pacman",
   "settings",

@@ -6,6 +6,7 @@ import { initAndroidShell } from "./lib/platform/mobile-shell"
 import { clerkPublishableKey } from "./lib/clerk-config"
 import { ClerkRoot } from "./components/ClerkRoot"
 import { ClerkSupabaseBridge } from "./lib/clerk-supabase"
+import { PeopleProvider } from "./context/PeopleContext"
 import "./index.css"
 
 async function boot() {
@@ -17,10 +18,10 @@ async function boot() {
   const tree = publishableKey ? (
     <ClerkRoot publishableKey={publishableKey}>
       <ClerkSupabaseBridge />
-      {app}
+      <PeopleProvider>{app}</PeopleProvider>
     </ClerkRoot>
   ) : (
-    app
+    <PeopleProvider>{app}</PeopleProvider>
   )
 
   createRoot(document.getElementById("root")!).render(<StrictMode>{tree}</StrictMode>)

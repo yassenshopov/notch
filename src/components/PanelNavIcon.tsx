@@ -10,6 +10,7 @@ import {
   LineChart,
   Settings,
   Timer,
+  Users,
   Volume2,
 } from "lucide-react"
 import type { NotchPanel } from "../lib/panel-routing"
@@ -33,6 +34,8 @@ export function PanelNavIcon({ panel, className = "size-4" }: Props) {
       return <Leaf className={className} strokeWidth={1.75} />
     case "calendar":
       return <CalendarDays className={className} strokeWidth={1.75} />
+    case "people":
+      return <Users className={className} strokeWidth={1.75} />
     case "cursor":
       return <Icon icon="simple-icons:cursor" className={className} aria-hidden />
     case "clock":

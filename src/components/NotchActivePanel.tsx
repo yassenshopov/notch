@@ -46,6 +46,9 @@ const AirQualityPanel = lazy(() =>
 const CalendarPanel = lazy(() =>
   import("./CalendarPanel").then((m) => ({ default: m.CalendarPanel })),
 )
+const PeoplePanel = lazy(() =>
+  import("./PeoplePanel").then((m) => ({ default: m.PeoplePanel })),
+)
 const BrowserMediaPanel = lazy(() =>
   import("./BrowserMediaPanel").then((m) => ({ default: m.BrowserMediaPanel })),
 )
@@ -255,6 +258,7 @@ export function NotchActivePanel(props: Props) {
           void connectCalendar().catch(() => undefined)
         }}
         onDisconnectCalendar={() => void disconnectCalendar()}
+        calendarSnapshot={calendarSnapshot}
       />
     )
   } else if (activePanel === "cursor") {
@@ -349,6 +353,8 @@ export function NotchActivePanel(props: Props) {
     )
   } else if (activePanel === "air" && data) {
     body = <AirQualityPanel data={data} />
+  } else if (activePanel === "people") {
+    body = <PeoplePanel />
   } else if (activePanel === "calendar") {
     body = (
       <CalendarPanel

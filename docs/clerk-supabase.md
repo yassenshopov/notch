@@ -1,4 +1,32 @@
-# Clerk + Supabase (Notch)
+# Clerk + Supabase
+
+## People directory
+
+Notch stores contacts in `notch_people` and optional calendar links in `notch_event_people`. Profile photos live in the public Storage bucket `people-images` (path `{clerk_user_id}/{person_id}.jpg`).
+
+Apply schema (already run on the shared project when you use `node scripts/apply-supabase-people.mjs`):
+
+- SQL: `docs/supabase-people.sql`
+
+Use the **People** panel to add names, nicknames, emails, photos, notes, company/role, relationship, and birthday. The profile view also derives **calendar insights** from your Google events: explicit Notch links, guest email matches, and `w/` / `with` title names — including co-attendees, meeting rhythm, and one-click **suggested links**.
+
+Link people to events from the calendar event modal (**People in Notch**) or from suggested links on a person’s profile. Links are independent of Google Calendar guests.
+
+After pulling schema updates, re-run `node scripts/apply-supabase-people.mjs` (adds profile columns on `notch_people`).
+
+### Import people from life-app / Notion
+
+life-app’s old Supabase project is often offline from dev machines. Use the same **Notion People** database life-app synced:
+
+```bash
+node scripts/sync-notion-people.mjs
+```
+
+Reads `NOTION_API_KEY` from `../life-app/.env`, upserts into `notch_people` (matches by name so existing photos stay). Optional: `NOTION_PEOPLE_DATABASE_ID`, `NOTCH_CLERK_USER_ID`. If life-app Postgres/REST works:
+
+```bash
+node scripts/sync-life-app-people.mjs
+```
 
 Notch uses **Supabase Postgres** for hosted data and **Clerk** for sign-in. User-scoped rows (starting with **settings** via `app_kv_snapshots`) go through the **Supabase Data API** with your Clerk session JWT so **Row Level Security** applies. Bulk Electron jobs (Strava import, Spotify history, etc.) still use `DATABASE_URL` with the pooler password — service-style, not per-request JWT.
 
@@ -58,6 +86,8 @@ Open Notch on desktop (signed in) periodically so KV rows refresh; pull-to-refre
    ```
 
    `allowed_origins` replaces the whole list, so include every origin you need. OAuth deep links use the `notch://` scheme.
+
+   On **Windows/Linux in dev**, Electron must hold a **single-instance lock** so `notch://` OAuth callbacks reach the running `notch-dev` process (not a stray second `electron.exe`). Notch requests that lock in dev on those platforms automatically.
 
 ## 4. Runtime behavior
 
