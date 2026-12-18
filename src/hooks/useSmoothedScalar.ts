@@ -13,7 +13,10 @@ export function useSmoothedScalar(target: number, { enabled = true, durationMs =
   const [value, setValue] = useState(target)
   const targetRef = useRef(target)
   const valueRef = useRef(target)
-  targetRef.current = target
+
+  useEffect(() => {
+    targetRef.current = target
+  }, [target])
 
   useEffect(() => {
     if (!enabled) {

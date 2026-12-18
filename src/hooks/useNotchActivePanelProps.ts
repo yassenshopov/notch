@@ -215,7 +215,6 @@ export function useNotchActivePanelProps(
       refreshMint,
       wifiSenseAgentUrl,
       wifiSenseState,
-      settings.wifiSense?.token,
       refreshWifiSense,
       piStatus,
       piHistory,

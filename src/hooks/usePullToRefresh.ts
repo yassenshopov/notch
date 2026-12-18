@@ -17,7 +17,10 @@ export function usePullToRefresh({
   const startY = useRef(0)
   const pulling = useRef(false)
   const pullPxRef = useRef(0)
-  pullPxRef.current = pullPx
+
+  useEffect(() => {
+    pullPxRef.current = pullPx
+  }, [pullPx])
 
   useEffect(() => {
     if (!enabled || !isMobileNotch()) return
