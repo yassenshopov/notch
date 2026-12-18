@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { contributionLevel } from "../src/lib/github"
+import { contributionLevel } from "../../src/lib/github"
 
 describe("contributionLevel", () => {
   it("maps counts to levels 0–4", () => {
