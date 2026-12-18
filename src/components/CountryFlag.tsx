@@ -1,4 +1,5 @@
-import Flags from "country-flag-icons/react/3x2"
+import { useEffect, useState, type ComponentType } from "react"
+import { loadCountryFlagComponent } from "../lib/country-flag-loader"
 import { cn } from "../lib/utils"
 
 type Props = {
@@ -7,17 +8,37 @@ type Props = {
   title?: string
 }
 
-/** ISO 3166-1 alpha-2 country flag (SVG, not emoji). */
+/** ISO 3166-1 alpha-2 country flag (SVG, not emoji). Loaded per country code. */
 export function CountryFlag({ code, className, title }: Props) {
-  const Flag = Flags[code.trim().toUpperCase()]
+  const upper = code.trim().toUpperCase()
+  const [Flag, setFlag] = useState<ComponentType<{ className?: string }> | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setFlag(null)
+    void loadCountryFlagComponent(upper).then((component) => {
+      if (!cancelled) setFlag(() => component)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [upper])
+
   if (!Flag || typeof Flag !== "function") return null
 
-  return (
+  const flag = (
     <Flag
-      className={cn("inline-block shrink-0 rounded-[2px] shadow-sm ring-1 ring-black/10 dark:ring-white/15", className)}
-      aria-hidden={title ? undefined : true}
-      aria-label={title}
-      role={title ? "img" : undefined}
+      className={cn(
+        "inline-block shrink-0 rounded-[2px] shadow-sm ring-1 ring-black/10 dark:ring-white/15",
+        className,
+      )}
     />
+  )
+
+  if (!title) return flag
+  return (
+    <span className="inline-flex" role="img" aria-label={title}>
+      {flag}
+    </span>
   )
 }
