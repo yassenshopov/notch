@@ -10,10 +10,13 @@ import {
   LineChart,
   Settings,
   Timer,
+  Users,
   Volume2,
 } from "lucide-react"
 import { AnimatePresence, motion, useSpring } from "motion/react"
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -59,11 +62,10 @@ import { EqualizerBars } from "./EqualizerBars"
 import { WeatherIcon } from "./WeatherIcon"
 import { snoozeCursorUsageUntilMs, snoozeWeatherPrecipActivity } from "../lib/live-activities"
 import { LiveActivityContent } from "./LiveActivityContent"
-import { GitHubContributionHeatmap } from "./GitHubContributionHeatmap"
-import { StravaActivityCalendar } from "./StravaActivityCalendar"
 import { useTimerEngine } from "../hooks/useTimerEngine"
 import { useNotchIntegrations } from "../hooks/useNotchIntegrations"
-import { todayContributionCount } from "../lib/github"
+import { NotchIslandGithubFace } from "./notch/NotchIslandGithubFace"
+import { NotchIslandStravaFace } from "./notch/NotchIslandStravaFace"
 import { formatQuoteChange } from "../lib/markets"
 import { nextEvent } from "../lib/calendar"
 import { panelForCollapsedTap, type NotchPanel } from "../lib/panel-routing"
@@ -72,7 +74,9 @@ import { notchIntegrationPolls } from "../lib/notch-poll"
 import { useNotchPlacement } from "../hooks/useNotchPlacement"
 import { useShellSize } from "../hooks/useShellSize"
 import { useNotchOverlayPassthrough } from "../hooks/useNotchOverlayPassthrough"
-import { NotchActivePanel } from "./NotchActivePanel"
+const NotchActivePanel = lazy(() =>
+  import("./NotchActivePanel").then((m) => ({ default: m.NotchActivePanel })),
+)
 
 type Panel = NotchPanel
 
@@ -260,14 +264,9 @@ export function Notch() {
     batteryAvailable,
     marketsSnapshot.quotes.length,
     githubStatus.connected,
-    githubStatus.notifications.length,
-    githubStatus.pullRequests.length,
     stravaStatus.connected,
     mintStatus.connected,
-    mintStatus.memUsedPct,
     piStatus.connected,
-    piStatus.cpuTempC,
-    piStatus.memUsedPct,
     calendarReady,
   ])
 
@@ -381,7 +380,7 @@ export function Notch() {
     return () => window.clearTimeout(t)
   }, [collapseAnimating, finishCollapse])
 
-  const expand = async () => {
+  const expand = useCallback(async () => {
     const gen = ++morphGen.current
     const ew = Math.max(380, settings.expanded.width)
     const eh = Math.max(580, settings.expanded.height)
@@ -430,7 +429,13 @@ export function Notch() {
       expandInFlightRef.current = false
       if (morphGen.current === gen) setMorphing(null)
     }
-  }
+  }, [
+    settings.expanded.width,
+    settings.expanded.height,
+    collapsedBody.width,
+    collapsedBody.height,
+    motionFeel.reducedMotion,
+  ])
 
   useEffect(() => {
     if (prevPlaying.current === playing) return
@@ -527,7 +532,8 @@ export function Notch() {
   const expandedH = Math.max(580, settings.expanded.height)
 
   const activePanelEl = (
-    <NotchActivePanel
+    <Suspense fallback={null}>
+      <NotchActivePanel
       activePanel={activePanel}
       data={data}
       error={error}
@@ -607,6 +613,7 @@ export function Notch() {
       action={action}
       playUri={playUri}
     />
+    </Suspense>
   )
 
   useShellSize(expanded || morphing === "expand")
@@ -1175,18 +1182,7 @@ export function Notch() {
                         transition={motionFeel.faceSwap}
                         className="flex items-center justify-center gap-1.5 leading-none"
                       >
-                        {stravaStatus.calendarActivities.length > 0 || stravaStatus.calendar ? (
-                          <StravaActivityCalendar
-                            activities={stravaStatus.calendarActivities}
-                            calendar={stravaStatus.calendar}
-                            variant="mini"
-                          />
-                        ) : (
-                          <Icon icon="simple-icons:strava" className="size-3.5 opacity-75" aria-hidden />
-                        )}
-                        <span className="text-[11px] font-semibold tabular-nums leading-none opacity-80">
-                          {stravaStatus.streak?.weeks ?? 0}
-                        </span>
+                        <NotchIslandStravaFace status={stravaStatus} />
                       </motion.span>
                     ) : islandFace === "github" ? (
                       <motion.span
@@ -1197,17 +1193,7 @@ export function Notch() {
                         transition={motionFeel.faceSwap}
                         className="flex items-center justify-center gap-2 leading-none"
                       >
-                        {githubStatus.contributions?.weeks?.length ? (
-                          <GitHubContributionHeatmap
-                            weeks={githubStatus.contributions.weeks ?? []}
-                            variant="mini"
-                          />
-                        ) : (
-                          <Icon icon="simple-icons:github" className="size-3.5 opacity-75" aria-hidden />
-                        )}
-                        <span className="text-[11px] font-semibold tabular-nums leading-none opacity-80">
-                          {todayContributionCount(githubStatus.contributions?.weeks ?? [])}
-                        </span>
+                        <NotchIslandGithubFace status={githubStatus} />
                       </motion.span>
                     ) : islandFace === "mint" ? (
                       <motion.span
@@ -1303,6 +1289,8 @@ function railTabIcon(panel: Panel) {
       return <Leaf className="size-4" strokeWidth={1.75} />
     case "calendar":
       return <CalendarDays className="size-4" strokeWidth={1.75} />
+    case "people":
+      return <Users className="size-4" strokeWidth={1.75} />
     case "cursor":
       return <Icon icon="simple-icons:cursor" className="size-4" aria-hidden />
     case "clock":
@@ -1339,6 +1327,7 @@ const RAIL_TAB_LABELS: Record<Panel, string> = {
   media: "YouTube",
   air: "Air quality",
   calendar: "Calendar",
+  people: "People",
   cursor: "Cursor",
   clock: "Clock",
   pacman: "Pac-Man",
