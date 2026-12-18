@@ -261,6 +261,17 @@ export function maxContributionCount(weeks: GitHubContributionWeek[]) {
   return max
 }
 
+/** Max single-day count across multiple contribution calendars (e.g. all-time year columns). */
+export function maxContributionCountAcross(
+  weeksList: readonly GitHubContributionWeek[][],
+) {
+  let max = 0
+  for (const weeks of weeksList) {
+    max = Math.max(max, maxContributionCount(weeks))
+  }
+  return max
+}
+
 /** Quartile buckets matching github.com’s contribution graph (relative to calendar max). */
 export function contributionLevel(
   count: number,

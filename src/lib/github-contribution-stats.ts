@@ -1,6 +1,19 @@
 import type { GitHubContributionWeek } from "./github"
 import { localContributionDateKey } from "./github"
 
+export function contributionCountForDate(weeks: GitHubContributionWeek[], dateKey: string) {
+  for (const week of weeks) {
+    for (const day of week) {
+      if (day?.date === dateKey) return day.count ?? 0
+    }
+  }
+  return 0
+}
+
+export function todayContributionCount(weeks: GitHubContributionWeek[]) {
+  return contributionCountForDate(weeks, localContributionDateKey())
+}
+
 function sliceContributionWindow(
   days: { date: string; count: number }[],
   windowDays: number,

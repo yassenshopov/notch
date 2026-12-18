@@ -8,6 +8,7 @@ import {
   formatContributionCount,
   localContributionDateKey,
   maxContributionCount,
+  maxContributionCountAcross,
   scaleRepoCountsToTarget,
   formatGitHubRepoAge,
   shortRepoName,
@@ -62,6 +63,11 @@ describe("contribution stats from weeks", () => {
 
   it("computes max", () => {
     expect(maxContributionCount(weeks)).toBe(5)
+  })
+
+  it("computes max across calendars", () => {
+    const other: typeof weeks = [[{ date: "2026-06-01", count: 9 }]]
+    expect(maxContributionCountAcross([weeks, other])).toBe(9)
   })
 
   it("today uses local date key", () => {

@@ -52,6 +52,8 @@ type Props = {
   heatmapPalette?: GitHubHeatmapPaletteId
   /** Sync hover with linked skyline (hero layout). */
   onHoverDayChange?: (date: string | null) => void
+  /** Shared max for cell color levels when comparing multiple calendars (e.g. all-time years). */
+  scaleMaxCount?: number
 }
 
 const dayBreakdownCache = new Map<string, GitHubTodayBreakdown>()
@@ -298,6 +300,7 @@ export function GitHubContributionHeatmap({
   selectedDayDate,
   heatmapPalette: heatmapPaletteOverride,
   onHoverDayChange,
+  scaleMaxCount,
 }: Props) {
   const defaultWeekCount =
     variant === "mini" ? 12 : variant === "desktop" || variant === "year" ? 53 : 26
@@ -353,7 +356,10 @@ export function GitHubContributionHeatmap({
   const [hover, setHover] = useState<HoverState | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
 
-  const maxCount = useMemo(() => maxContributionCount(weeks ?? []), [weeks])
+  const maxCount = useMemo(
+    () => Math.max(1, scaleMaxCount ?? maxContributionCount(weeks ?? [])),
+    [weeks, scaleMaxCount],
+  )
   const settings = useSettings()
   const dark = useTheme()
   const paletteId = heatmapPaletteOverride ?? resolveGitHubHeatmapPalette(settings.github.heatmapPalette)

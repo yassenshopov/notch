@@ -15,6 +15,8 @@ type Props = {
   heatmapPalette?: string
   maxHeight?: string
   highlightedDate?: string | null
+  /** Shared max for pillar height & levels when comparing multiple calendars (e.g. all-time years). */
+  scaleMaxCount?: number
 }
 
 const TILE_W = 11
@@ -137,6 +139,7 @@ export function GitHubContributionIsometric({
   heatmapPalette,
   maxHeight = "min(46vh, 400px)",
   highlightedDate = null,
+  scaleMaxCount,
 }: Props) {
   const dark = useTheme()
   const settings = useSettings()
@@ -149,7 +152,7 @@ export function GitHubContributionIsometric({
         ? 53
         : Math.min(weekLimit, buildIsoWeekColumns(weeks, Number.POSITIVE_INFINITY).length)
     const columns = buildIsoWeekColumns(weeks, limit)
-    const maxCount = maxContributionCount(weeks)
+    const maxCount = Math.max(1, scaleMaxCount ?? maxContributionCount(weeks))
     const items: PillarMeta[] = []
     let minX = Infinity
     let minY = Infinity
@@ -207,7 +210,7 @@ export function GitHubContributionIsometric({
 
     items.sort((a, b) => a.order - b.order)
     return { pillars: items, viewBox: vb }
-  }, [weeks, weekLimit])
+  }, [weeks, weekLimit, scaleMaxCount])
 
   return (
     <div

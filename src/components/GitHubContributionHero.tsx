@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react"
-import type { GitHubContributionWeek, GitHubTodayBreakdown } from "../lib/github"
+import {
+  maxContributionCountAcross,
+  type GitHubContributionWeek,
+  type GitHubTodayBreakdown,
+} from "../lib/github"
 import { GitHubContributionHeatmap } from "./GitHubContributionHeatmap"
 import { GitHubContributionIsometric } from "./GitHubContributionIsometric"
 import type { GitHubHeatmapPaletteId } from "../lib/github-heatmap-palettes"
@@ -61,6 +65,10 @@ export function GitHubContributionHero({
   }, [weeks, statsWindowDays])
 
   const allTime = Boolean(yearColumns?.length)
+  const allTimeScaleMax = useMemo(
+    () => (yearColumns?.length ? maxContributionCountAcross(yearColumns.map((c) => c.weeks)) : undefined),
+    [yearColumns],
+  )
   const [hoveredDate, setHoveredDate] = useState<string | null>(null)
 
   return (
@@ -80,6 +88,7 @@ export function GitHubContributionHero({
                 key={column.year}
                 column={column}
                 heatmapPalette={heatmapPalette}
+                scaleMaxCount={allTimeScaleMax}
                 compact
               />
             ))}
@@ -123,6 +132,7 @@ function ContributionYearColumn({
   dayBreakdownSeed,
   compact,
   showYearHeader = true,
+  scaleMaxCount,
 }: {
   column: HeroYearColumn
   heatmapPalette?: GitHubHeatmapPaletteId
@@ -131,6 +141,7 @@ function ContributionYearColumn({
   dayBreakdownSeed?: GitHubTodayBreakdown | null
   compact?: boolean
   showYearHeader?: boolean
+  scaleMaxCount?: number
 }) {
   const [hoveredDate, setHoveredDate] = useState<string | null>(null)
 
@@ -156,6 +167,7 @@ function ContributionYearColumn({
         className="min-w-0"
         maxHeight={compact ? "min(36vh, 300px)" : "min(46vh, 400px)"}
         highlightedDate={hoveredDate}
+        scaleMaxCount={scaleMaxCount}
       />
       <div className={cn("w-full min-w-0", compact ? "mt-5" : "mt-8")}>
         <GitHubContributionHeatmap
@@ -166,6 +178,7 @@ function ContributionYearColumn({
           dayBreakdownSeed={dayBreakdownSeed}
           heatmapPalette={heatmapPalette}
           onHoverDayChange={setHoveredDate}
+          scaleMaxCount={scaleMaxCount}
         />
       </div>
     </section>
