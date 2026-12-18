@@ -39,7 +39,10 @@ export function formatSupabaseClerkError(message: string): string {
 export function useClerkSupabaseClient(): () => SupabaseClient | null {
   const { session, isLoaded: sessionLoaded } = useSession()
   const sessionRef = useRef(session)
-  sessionRef.current = session
+
+  useEffect(() => {
+    sessionRef.current = session
+  }, [session])
 
   return useCallback(() => {
     if (!sessionLoaded || !session || !isClerkSupabaseConfigured()) return null
@@ -69,29 +72,75 @@ export function ClerkSupabaseBridge() {
     setMobileClerkUserId(isSignedIn && user?.id ? user.id : null)
   }, [isSignedIn, user?.id])
 
+  const isSignedInRef = useRef(isSignedIn)
+  const userIdRef = useRef(user?.id)
+  const sessionRef = useRef(session)
+
+  useEffect(() => {
+    isSignedInRef.current = isSignedIn
+    userIdRef.current = user?.id
+    sessionRef.current = session
+  }, [isSignedIn, user?.id, session])
+
   useEffect(() => {
     if (!authLoaded) return
 
     let cancelled = false
     let timer: ReturnType<typeof setInterval> | undefined
+    let signOutClearTimer: ReturnType<typeof setTimeout> | undefined
+
+    function cancelPendingClear() {
+      if (signOutClearTimer) {
+        clearTimeout(signOutClearTimer)
+        signOutClearTimer = undefined
+      }
+    }
+
+    async function clearMainSessionIfStillSignedOut() {
+      if (cancelled || isSignedInRef.current) return
+      if (!pushedUser.current) return
+      const bridge = window.notch?.clerk
+      if (!bridge?.clearSession) return
+      pushedUser.current = null
+      await bridge.clearSession()
+    }
 
     async function syncSession() {
       const bridge = window.notch?.clerk
       if (!bridge?.setSession) return
 
-      if (!isSignedIn || !user || !session) {
-        if (pushedUser.current) {
-          pushedUser.current = null
-          await bridge.clearSession?.()
+      if (!isSignedInRef.current) {
+        if (!pushedUser.current) return
+        if (!signOutClearTimer) {
+          signOutClearTimer = setTimeout(() => {
+            signOutClearTimer = undefined
+            void clearMainSessionIfStillSignedOut()
+          }, 2_000)
         }
         return
       }
 
-      const token = await session.getToken()
-      if (cancelled || !token) return
+      cancelPendingClear()
 
-      await bridge.setSession({ userId: user.id, token })
-      pushedUser.current = user.id
+      const activeSession = sessionRef.current
+      const activeUserId = userIdRef.current
+      if (!activeSession || !activeUserId) {
+        // Clerk can briefly drop session/user during refresh or when a second
+        // window hydrates; keep the main-process JWT until we know we're signed out.
+        return
+      }
+
+      let token = await activeSession.getToken()
+      if (cancelled) return
+      if (!token) {
+        await new Promise((r) => setTimeout(r, 400))
+        if (cancelled || !isSignedInRef.current) return
+        token = (await sessionRef.current?.getToken()) ?? null
+      }
+      if (!token) return
+
+      await bridge.setSession({ userId: activeUserId, token })
+      pushedUser.current = activeUserId
     }
 
     void syncSession()
@@ -99,9 +148,10 @@ export function ClerkSupabaseBridge() {
 
     return () => {
       cancelled = true
+      cancelPendingClear()
       if (timer) clearInterval(timer)
     }
-  }, [authLoaded, isSignedIn, user, session])
+  }, [authLoaded, isSignedIn, user?.id, session])
 
   return null
 }
