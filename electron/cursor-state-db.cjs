@@ -2,6 +2,10 @@ const { spawnSync } = require("child_process")
 const path = require("path")
 const os = require("os")
 const { hiddenExecOptions } = require("./win-subprocess.cjs")
+const {
+  isSafeStorageValue,
+  decryptStoredAccessToken,
+} = require("./cursor-safe-storage.cjs")
 
 const READ_TOKEN_PY = `import sqlite3,sys
 db=sys.argv[1]
@@ -74,11 +78,24 @@ function readAccessTokenWithPython(dbPath) {
   return null
 }
 
+/** @param {string | null} raw @param {string} dbPath */
+function finalizeAccessToken(raw, dbPath) {
+  if (!raw) return null
+  const value = raw.trim()
+  if (!value) return null
+  if (isSafeStorageValue(value)) {
+    return decryptStoredAccessToken(value, dbPath)
+  }
+  return value
+}
+
 /** @returns {string | null} */
 function readAccessTokenFromStateDb() {
   const dbPath = stateDbPath()
   if (!dbPath) return null
-  return readAccessTokenWithNodeSqlite(dbPath) ?? readAccessTokenWithPython(dbPath)
+  const raw =
+    readAccessTokenWithNodeSqlite(dbPath) ?? readAccessTokenWithPython(dbPath)
+  return finalizeAccessToken(raw, dbPath)
 }
 
 module.exports = { readAccessTokenFromStateDb, stateDbPath }

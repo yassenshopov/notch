@@ -24,12 +24,20 @@ function isRecoverableDbNoise(reason) {
   return RECOVERABLE_DB.test(text)
 }
 
+const strictInDev =
+  process.env.ELECTRON_DEV === "1" ||
+  process.env.ELECTRON_DEV === "true" ||
+  process.env.NODE_ENV === "development"
+
 function onUncaughtException(err) {
   if (isRecoverableDbNoise(err)) {
     console.error("[notch] swallowed recoverable db error:", err.message)
     return
   }
   console.error("[notch] uncaughtException:", formatReason(err))
+  if (strictInDev) {
+    process.exit(1)
+  }
 }
 
 function onUnhandledRejection(reason) {
@@ -38,6 +46,9 @@ function onUnhandledRejection(reason) {
     return
   }
   console.error("[notch] unhandledRejection:", formatReason(reason))
+  if (strictInDev) {
+    process.exit(1)
+  }
 }
 
 function installProcessGuards() {

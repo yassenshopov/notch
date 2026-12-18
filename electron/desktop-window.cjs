@@ -1,6 +1,7 @@
 const path = require("path")
 const { clerkRendererOrigin } = require("./clerk-electron.cjs")
 const { packagedRendererUrl } = require("./renderer-protocol.cjs")
+const { hardenWebContents } = require("./web-contents-guard.cjs")
 
 /** @typedef {import('electron').BrowserWindow} BrowserWindow */
 
@@ -66,6 +67,8 @@ function createDesktopWindowManager(deps) {
         sandbox: false,
       },
     })
+
+    hardenWebContents(desktopWindow.webContents)
 
     desktopWindow.on("closed", () => {
       desktopWindow = null

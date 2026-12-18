@@ -45,12 +45,14 @@ const {
   initClerkElectron,
   cleanupClerkElectron,
   clerkRendererOrigin,
+  registerNotchProtocolClient,
   RENDERER_SCHEME,
 } = require("./clerk-electron.cjs")
 const {
   registerPackagedRendererProtocol,
   packagedRendererUrl,
 } = require("./renderer-protocol.cjs")
+const { hardenWebContents } = require("./web-contents-guard.cjs")
 
 const { runWallpaperRegenerate } = registerWallpaperIpc(settingsStore, wallpaperLocalDateKey)
 
@@ -121,8 +123,9 @@ function restartApp() {
   app.exit(0)
 }
 
-// Avoid a second instance on login / double-click / taskbar pin (dev may run beside an installed copy)
-const singleInstanceEnabled = !electronDev
+// Clerk OAuth on Windows/Linux delivers notch:// callbacks via second-instance — requires a lock
+// even in dev (see @clerk/electron README). macOS uses open-url and does not need this in dev.
+const singleInstanceEnabled = !electronDev || process.platform !== "darwin"
 let gotLock = true
 if (singleInstanceEnabled) {
   gotLock = app.requestSingleInstanceLock()
@@ -215,6 +218,8 @@ function createWindow() {
       sandbox: false,
     },
   })
+
+  hardenWebContents(mainWindow.webContents)
 
   mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   mainWindow.setAlwaysOnTop(true, "screen-saver")
@@ -461,6 +466,7 @@ registerServicesIpc(ipcMain, {
 
 if (gotLock) {
   app.whenReady().then(async () => {
+    registerNotchProtocolClient()
     syncLaunchAtLogin()
     ensureStartMenuShortcut()
     createTray()
