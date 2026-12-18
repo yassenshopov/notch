@@ -312,6 +312,15 @@ interface NotchBridge {
     snapshot: (options?: { force?: boolean }) => Promise<CalendarSnapshot>
     connect: () => Promise<CalendarSnapshot>
     disconnect: () => Promise<CalendarSnapshot>
+    createEvent: (
+      payload: import("./lib/calendar").CreateCalendarEventInput,
+    ) => Promise<import("./lib/calendar").CreateCalendarEventResult>
+    deleteEvent: (
+      payload: import("./lib/calendar").DeleteCalendarEventInput,
+    ) => Promise<import("./lib/calendar").DeleteCalendarEventResult>
+    moveEvent: (
+      payload: import("./lib/calendar").MoveCalendarEventInput,
+    ) => Promise<import("./lib/calendar").MoveCalendarEventResult>
     redirectUri: () => Promise<string>
     openUrl: (url: string) => Promise<void>
   }

@@ -1,12 +1,14 @@
 /**
  * Google Calendar — OAuth + Calendar API (all selected calendars)
  */
-const fs = require("fs")
 const path = require("path")
 const { app } = require("electron")
 const { runLoopbackOAuth } = require("./oauth-loopback.cjs")
 
-const SCOPES = "https://www.googleapis.com/auth/calendar.readonly"
+const SCOPES = [
+  "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/calendar.events",
+].join(" ")
 const CALLBACK_PORT = 43112
 let calendarAuthInFlight = false
 const CACHE_MS = 5 * 60 * 1000
@@ -304,13 +306,19 @@ async function fetchCalendarList() {
         id: cal.id,
         summary: cal.summaryOverride || cal.summary || cal.id,
         color: resolveCalendarColor(cal),
+        writable: cal.accessRole === "owner" || cal.accessRole === "writer",
       })
     }
     pageToken = data.nextPageToken || null
   } while (pageToken)
 
   if (calendars.length === 0) {
-    calendars.push({ id: "primary", summary: "Primary", color: DEFAULT_CALENDAR_COLOR })
+    calendars.push({
+      id: "primary",
+      summary: "Primary",
+      color: DEFAULT_CALENDAR_COLOR,
+      writable: true,
+    })
   }
 
   return calendars
@@ -519,6 +527,129 @@ function startAuth() {
   })
 }
 
+async function createEvent(payload) {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "invalid_payload" }
+  }
+
+  const calendarId = typeof payload.calendarId === "string" ? payload.calendarId.trim() : ""
+  const summary = typeof payload.summary === "string" ? payload.summary.trim() : ""
+  const start = typeof payload.start === "string" ? payload.start.trim() : ""
+  const end = typeof payload.end === "string" ? payload.end.trim() : ""
+  const timeZone =
+    typeof payload.timeZone === "string" && payload.timeZone.trim()
+      ? payload.timeZone.trim()
+      : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+  const location =
+    typeof payload.location === "string" && payload.location.trim()
+      ? payload.location.trim()
+      : null
+
+  if (!calendarId || !summary || !start || !end) {
+    return { ok: false, error: "invalid_payload" }
+  }
+
+  const body = {
+    summary,
+    start: { dateTime: start, timeZone },
+    end: { dateTime: end, timeZone },
+    ...(location ? { location } : {}),
+  }
+
+  const res = await googleCalendarFetch(
+    `/calendars/${encodeURIComponent(calendarId)}/events`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  )
+
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: "calendar_write_denied" }
+    }
+    return { ok: false, error: "create_failed" }
+  }
+
+  const item = await res.json()
+  const calendars = await fetchCalendarList()
+  const calMeta = calendars.find((c) => c.id === calendarId)
+  const calendarSummary = calMeta?.summary || null
+  const calendarColor = calMeta?.color || DEFAULT_CALENDAR_COLOR
+  const event = mapGcalEvent(item, calendarId, calendarSummary, calendarColor)
+  cache = { at: 0, events: cache.events, calendars: cache.calendars }
+  return { ok: true, event }
+}
+
+async function deleteEvent(payload) {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "invalid_payload" }
+  }
+
+  const calendarId = typeof payload.calendarId === "string" ? payload.calendarId.trim() : ""
+  const eventId = typeof payload.eventId === "string" ? payload.eventId.trim() : ""
+  if (!calendarId || !eventId) {
+    return { ok: false, error: "invalid_payload" }
+  }
+
+  const res = await googleCalendarFetch(
+    `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    { method: "DELETE" },
+  )
+
+  if (!res.ok && res.status !== 204 && res.status !== 410) {
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: "calendar_write_denied" }
+    }
+    return { ok: false, error: "delete_failed" }
+  }
+
+  cache = { at: 0, events: cache.events, calendars: cache.calendars }
+  return { ok: true }
+}
+
+async function moveEvent(payload) {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "invalid_payload" }
+  }
+
+  const calendarId = typeof payload.calendarId === "string" ? payload.calendarId.trim() : ""
+  const eventId = typeof payload.eventId === "string" ? payload.eventId.trim() : ""
+  const destinationCalendarId =
+    typeof payload.destinationCalendarId === "string" ? payload.destinationCalendarId.trim() : ""
+
+  if (!calendarId || !eventId || !destinationCalendarId) {
+    return { ok: false, error: "invalid_payload" }
+  }
+
+  if (calendarId === destinationCalendarId) {
+    return { ok: false, error: "same_calendar" }
+  }
+
+  const params = new URLSearchParams({ destination: destinationCalendarId })
+  const res = await googleCalendarFetch(
+    `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}/move?${params}`,
+    { method: "POST" },
+  )
+
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: "calendar_write_denied" }
+    }
+    return { ok: false, error: "move_failed" }
+  }
+
+  const item = await res.json()
+  const calendars = await fetchCalendarList()
+  const calMeta = calendars.find((c) => c.id === destinationCalendarId)
+  const calendarSummary = calMeta?.summary || null
+  const calendarColor = calMeta?.color || DEFAULT_CALENDAR_COLOR
+  const event = mapGcalEvent(item, destinationCalendarId, calendarSummary, calendarColor)
+  cache = { at: 0, events: cache.events, calendars: cache.calendars }
+  return { ok: true, event }
+}
+
 function disconnect() {
   clearTokens()
   void kv.remove(CALENDAR_KV_NS, "default")
@@ -533,6 +664,9 @@ module.exports = {
   snapshot,
   startAuth,
   disconnect,
+  createEvent,
+  deleteEvent,
+  moveEvent,
   isConfigured,
   isConnected,
   getRedirectUri,

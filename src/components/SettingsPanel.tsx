@@ -21,6 +21,8 @@ import { YearWallpaperPreview } from "./YearWallpaperPreview"
 import { ClerkAuthControls } from "./ClerkAuthControls"
 import { isMobileNotch } from "../lib/platform/runtime"
 import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
+import type { CalendarSnapshot } from "../lib/calendar"
+import { CalendarSettingsDialog } from "./desktop/CalendarSettingsDialog"
 
 type Props = {
   spotifyConnected: boolean
@@ -38,6 +40,7 @@ type Props = {
   onConnectCalendar: () => void
   onDisconnectCalendar: () => void
   calendarConnecting?: boolean
+  calendarSnapshot: CalendarSnapshot
 }
 
 export function SettingsPanel({
@@ -56,6 +59,7 @@ export function SettingsPanel({
   onConnectCalendar,
   onDisconnectCalendar,
   calendarConnecting,
+  calendarSnapshot,
 }: Props) {
   const s = useSettings()
   const desktop = usePanelLayout() === "desktop"
@@ -65,6 +69,7 @@ export function SettingsPanel({
   const wallpaper = mergeYearWallpaper(s.yearWallpaper)
   const [wallpaperBusy, setWallpaperBusy] = useState(false)
   const [wallpaperNote, setWallpaperNote] = useState<string | null>(null)
+  const [calendarSettingsOpen, setCalendarSettingsOpen] = useState(false)
 
   const patchWallpaper = (patch: Partial<typeof wallpaper>) => {
     void updateSettings({ yearWallpaper: { ...wallpaper, ...patch } })
@@ -345,12 +350,13 @@ export function SettingsPanel({
                     calendar: {
                       pollIntervalMs: Number(v),
                       hiddenCalendarIds: s.calendar?.hiddenCalendarIds ?? [],
+                      calendarColors: s.calendar?.calendarColors ?? {},
                     },
                   })
                 }
               />
             </Row>
-            <div className="mt-1">
+            <div className="mt-1 flex flex-wrap items-center gap-2">
               <AnimatePresence mode="wait" initial={false}>
                 {!calendarConfigured ? (
                   <motion.p
@@ -366,16 +372,16 @@ export function SettingsPanel({
                   </motion.p>
                 ) : calendarConnected ? (
                   <motion.button
-                    key="calendar-disconnect"
+                    key="calendar-manage"
                     type="button"
-                    onClick={onDisconnectCalendar}
+                    onClick={() => setCalendarSettingsOpen(true)}
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={notchUiFast}
-                    className="rounded-full border border-black/10 px-3 py-1.5 text-[12px] font-medium hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10"
+                    className="rounded-full border border-black/10 bg-black/[0.03] px-3 py-1.5 text-[12px] font-semibold hover:bg-black/5 dark:border-white/15 dark:bg-white/[0.05] dark:hover:bg-white/10"
                   >
-                    Disconnect Google Calendar
+                    My calendars…
                   </motion.button>
                 ) : (
                   <motion.button
@@ -394,6 +400,12 @@ export function SettingsPanel({
                 )}
               </AnimatePresence>
             </div>
+            <CalendarSettingsDialog
+              open={calendarSettingsOpen}
+              snapshot={calendarSnapshot}
+              onClose={() => setCalendarSettingsOpen(false)}
+              onDisconnect={calendarConnected ? onDisconnectCalendar : undefined}
+            />
           </Section>
           <Section title="Browser media" nested>
             <Row label="YouTube / web">

@@ -1,5 +1,5 @@
 import type { CalendarEvent } from "./calendar"
-import { eventDisplayColor } from "./google-calendar-colors"
+import { eventDisplayColor } from "./calendar-colors"
 
 export type CalendarMonthCell = {
   inMonth: boolean
@@ -38,7 +38,12 @@ function eventsByDay(events: CalendarEvent[]) {
   return map
 }
 
-export function buildCalendarMonth(events: CalendarEvent[], viewMonth: Date): CalendarMonth {
+export function buildCalendarMonth(
+  events: CalendarEvent[],
+  viewMonth: Date,
+  calendarColorOverrides?: Record<string, string>,
+  calendarColorsById?: Record<string, string>,
+): CalendarMonth {
   const year = viewMonth.getFullYear()
   const month = viewMonth.getMonth()
   const monthLabel = viewMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })
@@ -65,7 +70,9 @@ export function buildCalendarMonth(events: CalendarEvent[], viewMonth: Date): Ca
     const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
     const dayEvents = byDay.get(key) ?? []
     const eventColors = [
-      ...new Set(dayEvents.map((e) => eventDisplayColor(e))),
+      ...new Set(
+        dayEvents.map((e) => eventDisplayColor(e, calendarColorOverrides, calendarColorsById)),
+      ),
     ].slice(0, 4)
     cells.push({
       inMonth: true,

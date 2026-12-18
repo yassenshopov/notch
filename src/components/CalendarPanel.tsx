@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useSettings } from "../config/settings-store"
 import {
@@ -7,11 +7,17 @@ import {
   startOfMonth,
 } from "../lib/calendar-month"
 import {
+  canDeleteCalendarEvent,
   eventsOnDay,
   filterEventsByHiddenCalendars,
+  googleCalendarEventRef,
+  mergeCalendarSources,
+  moveGoogleCalendarEvent,
   upcomingEvents,
+  type CalendarEvent,
   type CalendarSnapshot,
 } from "../lib/calendar"
+import { withCalendarColorOverrides } from "../lib/calendar-colors"
 import { usePanelLayout } from "../lib/panel-layout"
 import { cn, formatShortDate } from "../lib/utils"
 import { PanelPageHeader } from "./desktop/PanelPageHeader"
@@ -24,6 +30,7 @@ import { isMobileNotch } from "../lib/platform/runtime"
 import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
 import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
 import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
+import { CalendarColorProvider, useCalendarColorContext } from "../context/CalendarColorContext"
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
 
@@ -37,7 +44,15 @@ type Props = {
   onDisconnect?: () => void
 }
 
-export function CalendarPanel({
+export function CalendarPanel(props: Props) {
+  return (
+    <CalendarColorProvider snapshot={props.snapshot}>
+      <CalendarPanelBody {...props} />
+    </CalendarColorProvider>
+  )
+}
+
+function CalendarPanelBody({
   snapshot,
   loading,
   refreshing,
@@ -47,16 +62,49 @@ export function CalendarPanel({
   onDisconnect,
 }: Props) {
   const settings = useSettings()
+  const { overrides: calendarColorOverrides, calendarColorsById } = useCalendarColorContext()
   const desktop = usePanelLayout() === "desktop"
   const clockFormat = settings.clock.format
-  const hiddenIds = settings.calendar.hiddenCalendarIds ?? []
+  const hiddenIds = settings.calendar.hiddenCalendarIds
   const visibleEvents = useMemo(
-    () => filterEventsByHiddenCalendars(snapshot.events, hiddenIds),
+    () => filterEventsByHiddenCalendars(snapshot.events, hiddenIds ?? []),
     [snapshot.events, hiddenIds],
   )
   const [viewMonth, setViewMonth] = useState(() => startOfMonth(new Date()))
   const [selected, setSelected] = useState(() => new Date().toISOString().slice(0, 10))
   const [detailEventId, setDetailEventId] = useState<string | null>(null)
+  const [movingCalendar, setMovingCalendar] = useState(false)
+
+  const calendars = useMemo(
+    () => withCalendarColorOverrides(mergeCalendarSources(snapshot), calendarColorOverrides),
+    [snapshot, calendarColorOverrides],
+  )
+  const activeWritableCalendars = useMemo(() => {
+    const hidden = new Set(hiddenIds ?? [])
+    return calendars.filter((c) => c.writable === true && !hidden.has(c.id))
+  }, [calendars, hiddenIds])
+
+  const moveEventToCalendar = useCallback(
+    (event: CalendarEvent, destinationCalendarId: string) => {
+      const ref = googleCalendarEventRef(event)
+      if (!ref || ref.calendarId === destinationCalendarId) return
+      if (!canDeleteCalendarEvent(event, calendars)) return
+
+      setMovingCalendar(true)
+      void (async () => {
+        const result = await moveGoogleCalendarEvent({
+          calendarId: ref.calendarId,
+          eventId: ref.eventId,
+          destinationCalendarId,
+        })
+        setMovingCalendar(false)
+        if (!result.ok) return
+        setDetailEventId(result.event.id)
+        void onRefresh?.()
+      })()
+    },
+    [calendars, onRefresh],
+  )
 
   const detailEvent = useMemo(
     () => visibleEvents.find((e) => e.id === detailEventId) ?? null,
@@ -64,8 +112,9 @@ export function CalendarPanel({
   )
 
   const month = useMemo(
-    () => buildCalendarMonth(visibleEvents, viewMonth),
-    [visibleEvents, viewMonth],
+    () =>
+      buildCalendarMonth(visibleEvents, viewMonth, calendarColorOverrides, calendarColorsById),
+    [visibleEvents, viewMonth, calendarColorOverrides, calendarColorsById],
   )
 
   const next = useMemo(() => upcomingEvents(visibleEvents, 3), [visibleEvents])
@@ -154,20 +203,6 @@ export function CalendarPanel({
     )
   }
 
-  const headerActions = (
-    <div className="flex shrink-0 items-center gap-1">
-      {onDisconnect ? (
-        <button
-          type="button"
-          onClick={onDisconnect}
-          className="rounded-full px-2.5 py-1 text-[11px] font-medium text-black/45 hover:bg-black/5 dark:text-white/45 dark:hover:bg-white/10"
-        >
-          Disconnect
-        </button>
-      ) : null}
-    </div>
-  )
-
   if (desktop) {
     return (
       <CalendarDesktopView
@@ -175,7 +210,7 @@ export function CalendarPanel({
         clockFormat={clockFormat}
         refreshing={refreshing}
         onRefresh={onRefresh}
-        headerActions={headerActions}
+        onDisconnect={onDisconnect}
       />
     )
   }
@@ -271,7 +306,6 @@ export function CalendarPanel({
           <p className="mt-1 text-[12px] text-black/45 dark:text-white/45">Google Calendar</p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {headerActions}
           {onRefresh ? (
             <button
               type="button"
@@ -337,6 +371,13 @@ export function CalendarPanel({
         open={detailEventId != null}
         onClose={() => setDetailEventId(null)}
         clockFormat={clockFormat}
+        writableCalendars={activeWritableCalendars}
+        movingCalendar={movingCalendar}
+        onMoveToCalendar={
+          detailEvent && canDeleteCalendarEvent(detailEvent, calendars)
+            ? (destinationId) => moveEventToCalendar(detailEvent, destinationId)
+            : undefined
+        }
       />
     </div>
   )

@@ -313,43 +313,64 @@ function MarketQuotePriceSkeleton() {
   )
 }
 
-/** Month grid + agenda placeholder for Calendar desktop. */
-export function CalendarPanelDesktopSkeleton({ refreshing, onRefresh }: RefreshableSkeletonProps) {
+/** Fullscreen calendar shell — matches `CalendarDesktopView` (toolbar + month grid). */
+export function CalendarPanelDesktopSkeleton(_props: RefreshableSkeletonProps) {
+  void _props
   return (
     <div
-      className="min-h-[50vh] space-y-6"
+      className="flex min-h-[calc(100vh-8rem)] flex-col gap-4"
       role="status"
       aria-live="polite"
       aria-busy="true"
       aria-label="Loading calendar"
       onClick={(e) => e.stopPropagation()}
     >
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-2">
-          <SkeletonBlock className="h-7 w-36" />
-          <SkeletonBlock className="h-3.5 w-48" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <SkeletonBlock className="h-8 w-[4.25rem] rounded-full" />
+          <SkeletonBlock className="size-8 rounded-full" />
+          <SkeletonBlock className="size-8 rounded-full" />
+          <SkeletonBlock className="h-6 w-44 max-w-[50vw]" />
         </div>
-        <PanelRefreshButton refreshing={refreshing} onRefresh={onRefresh} label="Refresh calendar" />
-      </header>
-      <div className="grid gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-8 space-y-3">
-          <div className="flex items-center justify-between">
-            <SkeletonBlock className="h-8 w-32" />
-            <div className="flex gap-2">
-              <SkeletonBlock className="size-8 rounded-full" />
-              <SkeletonBlock className="size-8 rounded-full" />
+        <div className="flex flex-wrap items-center gap-2">
+          <SkeletonBlock className="h-9 w-[11.5rem] rounded-full" />
+          <SkeletonBlock className="size-9 rounded-full" />
+          <SkeletonBlock className="size-9 rounded-full" />
+          <SkeletonBlock className="size-9 rounded-full" />
+        </div>
+      </div>
+
+      <div className="min-h-0 min-w-0 flex-1">
+        <div className="min-h-[480px] overflow-hidden rounded-2xl border border-black/8 bg-white/50 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="grid grid-cols-7">
+              {Array.from({ length: 7 }, (_, i) => (
+                <div
+                  key={`head-${i}`}
+                  className="border-b border-black/8 py-2 dark:border-white/10"
+                >
+                  <SkeletonBlock className="mx-auto h-3 w-8" />
+                </div>
+              ))}
+              {Array.from({ length: 42 }, (_, i) => (
+                <div
+                  key={`cell-${i}`}
+                  className="flex min-h-[7.5rem] flex-col border-b border-r border-black/8 p-1 dark:border-white/10"
+                >
+                  <SkeletonBlock className="size-7 shrink-0 rounded-full" />
+                  <div className="mt-2 min-h-0 flex-1 space-y-1 overflow-hidden">
+                    {i % 5 === 2 ? (
+                      <>
+                        <SkeletonBlock className="h-2.5 w-[90%] rounded-sm" />
+                        <SkeletonBlock className="h-2.5 w-[72%] rounded-sm" />
+                      </>
+                    ) : i % 7 === 4 ? (
+                      <SkeletonBlock className="h-2.5 w-[80%] rounded-sm" />
+                    ) : null}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-          <div className="grid grid-cols-7 gap-1">
-            {Array.from({ length: 35 }, (_, i) => (
-              <SkeletonBlock key={i} className="aspect-square w-full rounded-lg" />
-            ))}
-          </div>
-        </div>
-        <div className="lg:col-span-4 space-y-3">
-          <SectionLabelSkeleton />
-          <ListSectionSkeleton />
-        </div>
       </div>
     </div>
   )

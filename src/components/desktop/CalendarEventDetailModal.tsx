@@ -6,30 +6,49 @@ import {
   Clock,
   ExternalLink,
   MapPin,
-  Users,
   Video,
   X,
 } from "lucide-react"
 import type { ClockFormat } from "../../config/settings"
 import {
   attendeeStatusLabel,
+  eventCalendarId,
   formatEventSchedule,
   mapsUrlForLocation,
   openCalendarUrl,
   type CalendarEvent,
+  type CalendarSource,
 } from "../../lib/calendar"
-import { eventDisplayColor } from "../../lib/google-calendar-colors"
+import { CalendarActiveCalendarPicker } from "./CalendarActiveCalendarPicker"
+import { useCalendarColorContext } from "../../context/CalendarColorContext"
+import { eventDisplayColor } from "../../lib/calendar-colors"
 import { notchUi } from "../../lib/island-motion"
 import { cn } from "../../lib/utils"
+import { CalendarGuestAvatar } from "./CalendarGuestAvatar"
+import { CalendarEventTitleWithPeople } from "./CalendarEventTitleWithPeople"
+import { CalendarEventLocationMap } from "./CalendarEventLocationMap"
+import { CalendarEventPeopleSection } from "./CalendarEventPeopleSection"
 
 type Props = {
   event: CalendarEvent | null
   open: boolean
   onClose: () => void
   clockFormat: ClockFormat
+  writableCalendars?: CalendarSource[]
+  onMoveToCalendar?: (destinationCalendarId: string) => void
+  movingCalendar?: boolean
 }
 
-export function CalendarEventDetailModal({ event, open, onClose, clockFormat }: Props) {
+export function CalendarEventDetailModal({
+  event,
+  open,
+  onClose,
+  clockFormat,
+  writableCalendars = [],
+  onMoveToCalendar,
+  movingCalendar = false,
+}: Props) {
+  const { overrides, calendarColorsById } = useCalendarColorContext()
   const [displayEvent, setDisplayEvent] = useState<CalendarEvent | null>(null)
 
   useEffect(() => {
@@ -50,15 +69,13 @@ export function CalendarEventDetailModal({ event, open, onClose, clockFormat }: 
 
   if (!displayEvent && !open) return null
 
-  const color = displayEvent ? eventDisplayColor(displayEvent) : "#4285f4"
+  const color = displayEvent
+    ? eventDisplayColor(displayEvent, overrides, calendarColorsById)
+    : "#4285f4"
   const schedule = displayEvent ? formatEventSchedule(displayEvent, clockFormat) : ""
   const mapsUrl =
     displayEvent?.location ? mapsUrlForLocation(displayEvent.location) : null
   const guests = displayEvent?.attendees?.filter((a) => a.email) ?? []
-  const organizer =
-    displayEvent?.organizerName?.trim() ||
-    displayEvent?.organizerEmail?.trim() ||
-    null
 
   return createPortal(
     <AnimatePresence
@@ -68,7 +85,7 @@ export function CalendarEventDetailModal({ event, open, onClose, clockFormat }: 
     >
       {open && displayEvent ? (
         <motion.div
-          className="fixed inset-0 z-[220] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm dark:bg-black/55"
+          className="fixed inset-0 z-[220] flex items-center justify-center bg-black/40 p-5 backdrop-blur-sm dark:bg-black/55"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -88,13 +105,19 @@ export function CalendarEventDetailModal({ event, open, onClose, clockFormat }: 
             aria-labelledby="calendar-event-title"
           >
         <div className="h-1.5 shrink-0" style={{ backgroundColor: color }} aria-hidden />
-        <div className="flex items-start gap-2 border-b border-black/8 px-4 py-3 dark:border-white/10">
+        {displayEvent.location && mapsUrl ? (
+          <CalendarEventLocationMap
+            location={displayEvent.location}
+            onOpenMaps={() => void openCalendarUrl(mapsUrl)}
+          />
+        ) : null}
+        <div className="flex items-start gap-3 border-b border-black/8 px-6 py-4 dark:border-white/10">
           <div className="min-w-0 flex-1">
             <h2
               id="calendar-event-title"
               className="text-[18px] font-semibold leading-snug tracking-tight text-black/90 dark:text-white/95"
             >
-              {displayEvent.summary}
+              <CalendarEventTitleWithPeople event={displayEvent} />
             </h2>
           </div>
           <button
@@ -107,24 +130,41 @@ export function CalendarEventDetailModal({ event, open, onClose, clockFormat }: 
           </button>
         </div>
 
-        <div className="notch-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        <div className="notch-scroll min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
           <DetailRow icon={<Clock className="size-4" />} label={schedule} />
 
-          {displayEvent.calendarName ? (
-            <DetailRow
-              icon={<Calendar className="size-4" />}
-              label={
-                <span className="inline-flex items-center gap-2">
-                  <span
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: color }}
-                    aria-hidden
+          {displayEvent.calendarName || writableCalendars.length > 0 ? (
+            <div className="flex gap-4 text-[13px] leading-snug text-black/80 dark:text-white/85">
+              <span className="mt-0.5 shrink-0 text-black/40 dark:text-white/40">
+                <Calendar className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                {onMoveToCalendar && writableCalendars.length > 0 ? (
+                  <CalendarActiveCalendarPicker
+                    variant="inline"
+                    calendars={writableCalendars}
+                    value={eventCalendarId(displayEvent)}
+                    disabled={movingCalendar}
+                    onChange={(destinationId) => {
+                      if (destinationId === eventCalendarId(displayEvent)) return
+                      onMoveToCalendar(destinationId)
+                    }}
                   />
-                  {displayEvent.calendarName}
-                </span>
-              }
-            />
+                ) : (
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      className="size-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: color }}
+                      aria-hidden
+                    />
+                    {displayEvent.calendarName}
+                  </span>
+                )}
+              </div>
+            </div>
           ) : null}
+
+          <CalendarEventPeopleSection event={displayEvent} />
 
           {displayEvent.location ? (
             <DetailRow
@@ -145,18 +185,6 @@ export function CalendarEventDetailModal({ event, open, onClose, clockFormat }: 
             />
           ) : null}
 
-          {organizer ? (
-            <DetailRow
-              icon={<Users className="size-4" />}
-              label={
-                <span>
-                  <span className="text-black/45 dark:text-white/45">Organizer · </span>
-                  {organizer}
-                </span>
-              }
-            />
-          ) : null}
-
           {guests.length > 0 ? (
             <section>
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40 dark:text-white/40">
@@ -166,13 +194,16 @@ export function CalendarEventDetailModal({ event, open, onClose, clockFormat }: 
                 {guests.map((guest) => (
                   <li
                     key={guest.email}
-                    className="flex items-center justify-between gap-2 text-[13px] text-black/75 dark:text-white/80"
+                    className="flex items-center justify-between gap-3 text-[13px] text-black/75 dark:text-white/80"
                   >
-                    <span className="min-w-0 truncate">
-                      {guest.name?.trim() || guest.email}
-                      {guest.optional ? (
-                        <span className="text-black/35 dark:text-white/35"> · Optional</span>
-                      ) : null}
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <CalendarGuestAvatar email={guest.email} name={guest.name} />
+                      <span className="min-w-0 truncate">
+                        {guest.name?.trim() || guest.email}
+                        {guest.optional ? (
+                          <span className="text-black/35 dark:text-white/35"> · Optional</span>
+                        ) : null}
+                      </span>
                     </span>
                     <span
                       className={cn(
@@ -211,7 +242,7 @@ export function CalendarEventDetailModal({ event, open, onClose, clockFormat }: 
           ) : null}
         </div>
 
-        <div className="flex flex-wrap gap-2 border-t border-black/8 px-4 py-3 dark:border-white/10">
+        <div className="flex flex-wrap gap-2 border-t border-black/8 px-6 py-4 dark:border-white/10">
           {displayEvent.joinUrl ? (
             <button
               type="button"
@@ -226,11 +257,12 @@ export function CalendarEventDetailModal({ event, open, onClose, clockFormat }: 
           {displayEvent.htmlLink ? (
             <button
               type="button"
+              aria-label="Open in Google Calendar"
+              title="Open in Google Calendar"
               onClick={() => void openCalendarUrl(displayEvent.htmlLink!)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-2 text-[13px] font-semibold text-black/80 hover:bg-black/5 dark:border-white/15 dark:text-white/85 dark:hover:bg-white/10"
+              className="inline-flex items-center justify-center rounded-full border border-black/10 p-2 text-black/80 hover:bg-black/5 dark:border-white/15 dark:text-white/85 dark:hover:bg-white/10"
             >
               <ExternalLink className="size-4" />
-              Open in Google Calendar
             </button>
           ) : null}
         </div>
@@ -250,7 +282,7 @@ function DetailRow({
   label: ReactNode
 }) {
   return (
-    <div className="flex gap-3 text-[13px] leading-snug text-black/80 dark:text-white/85">
+    <div className="flex gap-4 text-[13px] leading-snug text-black/80 dark:text-white/85">
       <span className="mt-0.5 shrink-0 text-black/40 dark:text-white/40">{icon}</span>
       <div className="min-w-0 flex-1">{label}</div>
     </div>

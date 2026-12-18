@@ -20,10 +20,6 @@ export function colorFromGoogleId(colorId: string | null | undefined): string | 
   return GOOGLE_CALENDAR_COLOR_BY_ID[String(colorId)] ?? null
 }
 
-export function eventDisplayColor(event: { color?: string | null }): string {
-  return event.color?.trim() || DEFAULT_CALENDAR_COLOR
-}
-
 export function withAlpha(hex: string, alphaHex: string) {
   const h = hex.replace("#", "")
   if (h.length !== 6) return hex
@@ -56,6 +52,13 @@ function blendOver(fg: Rgb, bg: Rgb, alpha: number): Rgb {
     g: Math.round(fg.g * alpha + bg.g * (1 - alpha)),
     b: Math.round(fg.b * alpha + bg.b * (1 - alpha)),
   }
+}
+
+/** Black or white text on a solid calendar-colored event block (chip / time grid). */
+export function textColorOnSolidCalendarColor(hex: string) {
+  const fg = parseHex6(hex)
+  if (!fg) return "#111827"
+  return srgbLuminance(fg) > 0.45 ? "#111827" : "#ffffff"
 }
 
 /** Black or white text for event chips/blocks on a translucent calendar color fill. */

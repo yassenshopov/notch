@@ -112,6 +112,8 @@ export type AppSettings = {
     pollIntervalMs: number
     /** Google calendar ids hidden on the desktop calendar view */
     hiddenCalendarIds: string[]
+    /** Google calendar id → `#rrggbb` (Notch display colors; synced via settings KV). */
+    calendarColors: Record<string, string>
   }
   media: {
     pollIntervalMs: number
@@ -282,6 +284,7 @@ export const defaultSettings: AppSettings = {
   calendar: {
     pollIntervalMs: 5 * 60 * 1000,
     hiddenCalendarIds: [],
+    calendarColors: {},
   },
   media: {
     pollIntervalMs: 2_000,

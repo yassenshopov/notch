@@ -1,12 +1,14 @@
 import { Video } from "lucide-react"
 import type { ClockFormat } from "../config/settings"
-import type { CalendarEvent } from "../lib/calendar"
+import { isOptimisticCalendarEventId, type CalendarEvent } from "../lib/calendar"
 import { openCalendarUrl } from "../lib/calendar"
+import { useCalendarColorContext } from "../context/CalendarColorContext"
+import { eventDisplayColor } from "../lib/calendar-colors"
 import {
-  eventDisplayColor,
-  textColorOnCalendarFill,
+  textColorOnSolidCalendarColor,
   withAlpha,
 } from "../lib/google-calendar-colors"
+import { CalendarEventPeopleAvatars } from "./desktop/CalendarEventPeopleAvatars"
 import { cn, formatClock } from "../lib/utils"
 
 type Props = {
@@ -15,6 +17,7 @@ type Props = {
   compact?: boolean
   chip?: boolean
   onSelect?: () => void
+  onContextMenu?: (clientX: number, clientY: number) => void
   selected?: boolean
 }
 
@@ -24,39 +27,48 @@ export function CalendarEventRow({
   compact,
   chip,
   onSelect,
+  onContextMenu,
   selected,
 }: Props) {
-  const color = eventDisplayColor(event)
+  const { overrides, calendarColorsById } = useCalendarColorContext()
+  const color = eventDisplayColor(event, overrides, calendarColorsById)
+  const pending = isOptimisticCalendarEventId(event.id)
 
   if (chip) {
-    const fillAlpha = "55"
-    const textColor = textColorOnCalendarFill(color, fillAlpha)
+    const textColor = textColorOnSolidCalendarColor(color)
     return (
       <button
         type="button"
         onClick={onSelect}
+        onContextMenu={(e) => {
+          if (!onContextMenu) return
+          e.preventDefault()
+          e.stopPropagation()
+          onContextMenu(e.clientX, e.clientY)
+        }}
         className={cn(
-          "mb-0.5 flex w-full min-w-0 gap-1 rounded px-1 py-0.5 text-left text-[10px] font-medium leading-tight",
-          !event.allDay ? "flex-row items-start" : "flex-col items-stretch",
-          selected && "ring-1 ring-black/25 dark:ring-white/35",
+          "mb-0.5 flex w-full min-w-0 items-center gap-1 rounded-none px-1 py-0.5 text-left text-[10px] font-medium leading-none",
+          selected && "brightness-[0.92] dark:brightness-110",
+          pending && "opacity-70",
         )}
         style={{
-          backgroundColor: withAlpha(color, fillAlpha),
+          backgroundColor: color,
           color: textColor,
         }}
         title={event.summary}
       >
+        <CalendarEventPeopleAvatars event={event} size="xs" className="mr-0.5 self-center" />
         {!event.allDay ? (
           <span className="shrink-0 tabular-nums opacity-80">
             {formatClock(event.start, clockFormat).replace(/\s/g, "")}
           </span>
         ) : null}
-        <span className="truncate">{event.summary}</span>
+        <span className="min-w-0 truncate">{event.summary}</span>
       </button>
     )
   }
 
-  const bg = withAlpha(color, "18")
+  const bg = withAlpha(color, "2a")
   const timeStart = event.allDay ? "All day" : formatClock(event.start, clockFormat)
   const timeEnd = event.allDay ? null : formatClock(event.end, clockFormat)
 
@@ -69,6 +81,12 @@ export function CalendarEventRow({
       )}
       style={{ backgroundColor: bg }}
       onClick={onSelect}
+      onContextMenu={(e) => {
+        if (!onContextMenu) return
+        e.preventDefault()
+        e.stopPropagation()
+        onContextMenu(e.clientX, e.clientY)
+      }}
       onKeyDown={
         onSelect
           ? (e) => {
