@@ -30,6 +30,10 @@ import { hasElectronBridge } from "../lib/platform/electron-bridge"
 import { isMobileNotch } from "../lib/platform/runtime"
 import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
 import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
+import {
+  shouldShowIntegrationBootSkeleton,
+  shouldShowIntegrationSetup,
+} from "../lib/integration-panel-state"
 
 type Props = {
   status: GitHubStatus
@@ -91,13 +95,15 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
     [weeklyStack, heroPeriod, currentYear],
   )
 
-  if (fullPage && loading && status.configured && !status.login) {
+  if (
+    shouldShowIntegrationBootSkeleton(fullPage, loading, Boolean(status.login))
+  ) {
     return (
       <GitHubPanelDesktopSkeleton refreshing={refreshing} onRefresh={onRefresh} />
     )
   }
 
-  if (!status.configured) {
+  if (shouldShowIntegrationSetup(status.configured, loading)) {
     return (
       <div className="flex h-full flex-col items-center justify-center px-4 text-center">
         <p className="text-[15px] font-semibold">GitHub</p>

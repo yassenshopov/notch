@@ -314,11 +314,10 @@ function MarketQuotePriceSkeleton() {
 }
 
 /** Fullscreen calendar shell — matches `CalendarDesktopView` (toolbar + month grid). */
-export function CalendarPanelDesktopSkeleton(_props: RefreshableSkeletonProps) {
-  void _props
+export function CalendarPanelDesktopSkeleton({ refreshing, onRefresh }: RefreshableSkeletonProps) {
   return (
     <div
-      className="flex min-h-[calc(100vh-8rem)] flex-col gap-4"
+      className="flex h-full min-h-0 flex-1 flex-col gap-3"
       role="status"
       aria-live="polite"
       aria-busy="true"
@@ -336,13 +335,17 @@ export function CalendarPanelDesktopSkeleton(_props: RefreshableSkeletonProps) {
           <SkeletonBlock className="h-9 w-[11.5rem] rounded-full" />
           <SkeletonBlock className="size-9 rounded-full" />
           <SkeletonBlock className="size-9 rounded-full" />
-          <SkeletonBlock className="size-9 rounded-full" />
+          <PanelRefreshButton
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            label="Refresh calendar"
+          />
         </div>
       </div>
 
       <div className="min-h-0 min-w-0 flex-1">
-        <div className="min-h-[480px] overflow-hidden rounded-2xl border border-black/8 bg-white/50 dark:border-white/10 dark:bg-white/[0.03]">
-            <div className="grid grid-cols-7">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-black/8 bg-white/50 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="grid shrink-0 grid-cols-7">
               {Array.from({ length: 7 }, (_, i) => (
                 <div
                   key={`head-${i}`}
@@ -351,10 +354,12 @@ export function CalendarPanelDesktopSkeleton(_props: RefreshableSkeletonProps) {
                   <SkeletonBlock className="mx-auto h-3 w-8" />
                 </div>
               ))}
+            </div>
+            <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
               {Array.from({ length: 42 }, (_, i) => (
                 <div
                   key={`cell-${i}`}
-                  className="flex min-h-[7.5rem] flex-col border-b border-r border-black/8 p-1 dark:border-white/10"
+                  className="flex h-full min-h-0 flex-col border-b border-r border-black/8 p-1 dark:border-white/10"
                 >
                   <SkeletonBlock className="size-7 shrink-0 rounded-full" />
                   <div className="mt-2 min-h-0 flex-1 space-y-1 overflow-hidden">

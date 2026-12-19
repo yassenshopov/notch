@@ -14,6 +14,10 @@ import { hasElectronBridge } from "../lib/platform/electron-bridge"
 import { isMobileNotch } from "../lib/platform/runtime"
 import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
 import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
+import {
+  shouldShowIntegrationBootSkeleton,
+  shouldShowIntegrationSetup,
+} from "../lib/integration-panel-state"
 
 type Props = {
   status: StravaStatus
@@ -38,13 +42,13 @@ export function StravaPanel({
   const routeDesktop = readDesktopRouteFromLocation().isDesktop
   const desktop = layout === "desktop" || routeDesktop
 
-  if (desktop && loading && status.configured && !status.login) {
+  if (shouldShowIntegrationBootSkeleton(desktop, loading, Boolean(status.login))) {
     return (
       <StravaPanelDesktopSkeleton refreshing={refreshing} onRefresh={onRefresh} />
     )
   }
 
-  if (!status.configured) {
+  if (shouldShowIntegrationSetup(status.configured, loading)) {
     return (
       <div className="flex h-full flex-col items-center justify-center px-4 text-center">
         <p className="text-[15px] font-semibold">Strava</p>

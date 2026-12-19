@@ -19,6 +19,7 @@ const idleStatus: SpotifyStatus = {
 export function useSpotify() {
   const settings = useSettings()
   const [status, setStatus] = useState<SpotifyStatus>(idleStatus)
+  const [loading, setLoading] = useState(true)
   const [progressMs, setProgressMs] = useState(0)
   const lastTick = useRef(Date.now())
 
@@ -30,6 +31,8 @@ export function useSpotify() {
       lastTick.current = Date.now()
     } catch {
       setStatus((prev) => ({ ...prev, error: "spotify_error" }))
+    } finally {
+      setLoading(false)
     }
   }, [])
 
@@ -91,6 +94,7 @@ export function useSpotify() {
       ...status,
       progressMs,
     },
+    loading,
     refresh,
     connect,
     disconnect,

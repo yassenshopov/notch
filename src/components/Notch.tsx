@@ -120,7 +120,8 @@ export function Notch() {
   const placementRaw = useNotchPlacement()
   const placement = useMemo(() => withPlacementForm(placementRaw), [placementRaw])
   const { data, loading, error, refresh } = useWeather()
-  const { status, playing, connect, action, playUri, disconnect } = useSpotify()
+  const { status, loading: spotifyLoading, playing, connect, action, playUri, disconnect } =
+    useSpotify()
   const mediaPoll = settings.media.enabled && !playing
   const {
     status: mediaStatus,
@@ -541,6 +542,7 @@ export function Notch() {
       expanded={expanded}
       settings={settings}
       status={status}
+      spotifyLoading={spotifyLoading}
       connecting={connecting}
       connect={async () => {
         setConnecting(true)
@@ -1431,7 +1433,7 @@ function PanelRail({
         <motion.span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute left-0 top-0 z-0 size-9 rounded-full shadow-sm",
+            "pointer-events-none absolute left-0 top-0 z-0 size-9 rounded-full",
             themed ? "bg-white" : "bg-[#111111] dark:bg-white",
           )}
           style={{ y }}
@@ -1490,7 +1492,7 @@ function IconTab({
             : "bg-transparent text-white dark:text-[#111111]"
           : themed
             ? "bg-neutral-700 text-neutral-200 hover:bg-neutral-600 hover:text-white"
-            : "bg-[#f7f7f5] text-neutral-400 shadow-sm hover:bg-[#efefed] hover:text-neutral-600 dark:bg-[#111111] dark:text-neutral-500 dark:hover:bg-[#1a1a1a] dark:hover:text-neutral-300",
+            : "bg-[#f7f7f5] text-neutral-400 hover:bg-[#efefed] hover:text-neutral-600 dark:bg-[#111111] dark:text-neutral-500 dark:hover:bg-[#1a1a1a] dark:hover:text-neutral-300",
       )}
     >
       {children}

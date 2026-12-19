@@ -22,7 +22,8 @@ export function useNotchActivePanelProps(
   const [stravaConnecting, setStravaConnecting] = useState(false)
   const [calendarConnecting, setCalendarConnecting] = useState(false)
   const { data, error, loading: weatherLoading } = useWeather()
-  const { status, playing, connect, action, playUri, disconnect } = useSpotify()
+  const { status, loading: spotifyLoading, playing, connect, action, playUri, disconnect } =
+    useSpotify()
   const mediaPoll = settings.media.enabled && !playing
   const { status: mediaStatus, action: mediaAction } = useMediaSession(mediaPoll)
 
@@ -101,6 +102,7 @@ export function useNotchActivePanelProps(
       error,
       weatherLoading,
       status,
+      spotifyLoading,
       connecting,
       connect: async () => {
         setConnecting(true)
@@ -182,6 +184,7 @@ export function useNotchActivePanelProps(
       error,
       weatherLoading,
       status,
+      spotifyLoading,
       connecting,
       connect,
       disconnect,

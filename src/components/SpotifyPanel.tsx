@@ -18,9 +18,15 @@ import { isMobileNotch } from "../lib/platform/runtime"
 import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
 import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
 import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
+import { GenericDesktopPanelSkeleton } from "./desktop/DesktopSkeleton"
+import {
+  shouldShowIntegrationBootSkeleton,
+  shouldShowIntegrationSetup,
+} from "../lib/integration-panel-state"
 
 type Props = {
   status: SpotifyStatus
+  loading?: boolean
   onAction: (action: "play" | "pause" | "next" | "previous") => void
   onPlayUri: (uri: string) => void
   onConnect: () => void
@@ -30,6 +36,7 @@ type Props = {
 
 export function SpotifyPanel({
   status,
+  loading,
   onAction,
   onPlayUri,
   onConnect,
@@ -63,7 +70,11 @@ export function SpotifyPanel({
 
   const mobileReadOnly = isMobileNotch() && !hasElectronBridge()
 
-  if (!status.configured) {
+  if (shouldShowIntegrationBootSkeleton(desktop, loading, status.configured)) {
+    return <GenericDesktopPanelSkeleton label="Loading Spotify" />
+  }
+
+  if (shouldShowIntegrationSetup(status.configured, loading)) {
     return (
       <EmptyState
         title="Spotify"
