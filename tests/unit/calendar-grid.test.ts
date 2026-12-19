@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
 import {
   CALENDAR_DEFAULT_DURATION_MIN,
+  CALENDAR_HOUR_HEIGHT_PX,
   clampGridMinutes,
+  GRID_END_HOUR,
+  GRID_START_HOUR,
+  gridHourCount,
   localDateTimeFromDayAndMinutes,
   minutesFromGridOffsetY,
   snapGridMinutes,
@@ -15,13 +19,16 @@ describe("calendar time grid", () => {
   })
 
   it("maps grid offset to minutes", () => {
-    expect(minutesFromGridOffsetY(0)).toBe(6 * 60)
-    expect(minutesFromGridOffsetY(48)).toBe(7 * 60)
+    const gridHeightPx = gridHourCount() * CALENDAR_HOUR_HEIGHT_PX
+    expect(minutesFromGridOffsetY(0, gridHeightPx)).toBe(GRID_START_HOUR * 60)
+    expect(minutesFromGridOffsetY(CALENDAR_HOUR_HEIGHT_PX, gridHeightPx)).toBe(
+      (GRID_START_HOUR + 1) * 60,
+    )
   })
 
   it("clamps inside visible hours", () => {
-    expect(clampGridMinutes(3 * 60)).toBe(6 * 60)
-    expect(clampGridMinutes(25 * 60)).toBe(24 * 60)
+    expect(clampGridMinutes(-60)).toBe(GRID_START_HOUR * 60)
+    expect(clampGridMinutes(25 * 60)).toBe((GRID_END_HOUR + 1) * 60)
   })
 
   it("builds local date-time strings", () => {

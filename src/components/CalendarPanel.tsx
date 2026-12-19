@@ -281,7 +281,9 @@ function CalendarPanelBody({
             <button
               key={cell.date}
               type="button"
-              onClick={() => setSelected(cell.date)}
+              onClick={() => {
+                if (cell.date) setSelected(cell.date)
+              }}
               className={cn(
                 "flex aspect-square min-h-7 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold tabular-nums transition-colors",
                 active

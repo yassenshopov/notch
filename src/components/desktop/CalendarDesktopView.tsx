@@ -30,7 +30,6 @@ import {
   CALENDAR_HOUR_HEIGHT_PX,
   dateKeyFromDate,
   defaultGridHeightPx,
-  eventsForDay,
   gridHourCount,
   gridHours,
   layoutTimedBlocksColumns,
@@ -792,7 +791,9 @@ function MonthGrid({
           >
             <button
               type="button"
-              onClick={() => onSelectDay(cell.date)}
+              onClick={() => {
+                if (cell.date) onSelectDay(cell.date)
+              }}
               className={cn(
                 "mb-1 flex size-7 items-center justify-center self-start rounded-full text-[12px] font-semibold tabular-nums",
                 !cell.inMonth && "text-black/35 dark:text-white/35",
@@ -810,7 +811,7 @@ function MonthGrid({
                   event={event}
                   clockFormat={clockFormat}
                   monthCell
-                  dayKey={cell.date}
+                  dayKey={cell.date ?? undefined}
                   draggable={canDragEvent(event)}
                   onMovePointerDown={(e) => scheduleDrag.startMove(event, e, cell.date!)}
                   onConsumeDragClick={scheduleDrag.consumeClickIfDragged}

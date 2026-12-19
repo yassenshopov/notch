@@ -70,11 +70,11 @@ export function SpotifyPanel({
 
   const mobileReadOnly = isMobileNotch() && !hasElectronBridge()
 
-  if (shouldShowIntegrationBootSkeleton(desktop, loading, status.configured)) {
+  if (shouldShowIntegrationBootSkeleton(desktop, loading, status.configured === true)) {
     return <GenericDesktopPanelSkeleton label="Loading Spotify" />
   }
 
-  if (shouldShowIntegrationSetup(status.configured, loading)) {
+  if (shouldShowIntegrationSetup(status.configured === true, loading)) {
     return (
       <EmptyState
         title="Spotify"

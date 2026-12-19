@@ -152,7 +152,7 @@ export function useCalendarEventScheduleDrag({ enabled, onCommit }: Options) {
   }, [enabled, finishDrag, updatePreview])
 
   const startMove = useCallback(
-    (event: CalendarEvent, e: React.PointerEvent, originDayKey: string) => {
+    (event: CalendarEvent, e: React.PointerEvent, _originDayKey: string) => {
       if (!enabled || e.button !== 0) return
       e.preventDefault()
       e.stopPropagation()
