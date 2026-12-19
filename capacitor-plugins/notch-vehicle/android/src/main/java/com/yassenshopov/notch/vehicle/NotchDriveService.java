@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ServiceInfo;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -42,9 +43,13 @@ public class NotchDriveService extends Service {
     super.onCreate();
     PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
     if (pm != null) {
-      wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "notch:drive");
-      wakeLock.setReferenceCounted(false);
-      wakeLock.acquire(6 * 60 * 60 * 1000L);
+      try {
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "notch:drive");
+        wakeLock.setReferenceCounted(false);
+        wakeLock.acquire(6 * 60 * 60 * 1000L);
+      } catch (SecurityException ignored) {
+        wakeLock = null;
+      }
     }
   }
 
@@ -81,7 +86,11 @@ public class NotchDriveService extends Service {
       builder.setContentIntent(content);
     }
     Notification n = builder.build();
-    startForeground(NOTIFICATION_ID, n);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+    } else {
+      startForeground(NOTIFICATION_ID, n);
+    }
     startGps();
     return START_STICKY;
   }

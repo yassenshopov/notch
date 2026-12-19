@@ -77,7 +77,7 @@ public class NotchVehiclePlugin extends Plugin {
     JSObject evt = new JSObject();
     evt.put("reason", "notification");
     plugin.notifyListeners("driveEndRequested", evt);
-    plugin.setKeepScreenOnImpl(false);
+    plugin.setKeepScreenOnOnUiThread(false);
   }
 
   @PluginMethod
@@ -89,6 +89,11 @@ public class NotchVehiclePlugin extends Plugin {
               setKeepScreenOnImpl(on);
               resolve(call);
             });
+  }
+
+  private void setKeepScreenOnOnUiThread(boolean on) {
+    if (getActivity() == null) return;
+    getActivity().runOnUiThread(() -> setKeepScreenOnImpl(on));
   }
 
   private void setKeepScreenOnImpl(boolean on) {
@@ -285,7 +290,7 @@ public class NotchVehiclePlugin extends Plugin {
     obdRecordResult = null;
     obdRecorder = new ObdDriveRecorder(this::transceiveObd, driveT0Ms);
     NotchDriveService.start(getContext());
-    setKeepScreenOnImpl(true);
+    setKeepScreenOnOnUiThread(true);
     IO.execute(this::driveSampleLoopV2);
     JSObject ret = new JSObject();
     ret.put("started", true);
@@ -296,7 +301,7 @@ public class NotchVehiclePlugin extends Plugin {
   public void stopDriveLogging(PluginCall call) {
     logging = false;
     NotchDriveService.stop(getContext());
-    setKeepScreenOnImpl(false);
+    setKeepScreenOnOnUiThread(false);
     IO.execute(
         () -> {
           try {
