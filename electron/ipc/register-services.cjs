@@ -722,6 +722,19 @@ function registerServicesIpc(ipcMain, deps) {
     }
   })
 
+  ipcMain.handle("calendar:update-event", async (_event, payload) => {
+    try {
+      return await calendar.updateEvent(payload)
+    } catch (err) {
+      const code = err && typeof err === "object" && "code" in err ? String(err.code) : ""
+      if (code === "not_connected") return { ok: false, error: "not_connected" }
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "update_failed",
+      }
+    }
+  })
+
   ipcMain.handle("calendar:move-event", async (_event, payload) => {
     try {
       return await calendar.moveEvent(payload)

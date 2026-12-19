@@ -1,5 +1,5 @@
 import type { CalendarEvent } from "./calendar"
-import { eventsOnDay } from "./calendar"
+import { eventLocalDayKey, eventsOnDay } from "./calendar"
 import { startOfMonth } from "./calendar-month"
 
 export type CalendarViewMode = "month" | "week" | "day" | "year"
@@ -66,7 +66,7 @@ export function allDayEventsForDay(events: CalendarEvent[], dayKey: string) {
   return eventsForDay(events, dayKey).filter((e) => e.allDay)
 }
 
-export const GRID_START_HOUR = 6
+export const GRID_START_HOUR = 0
 export const GRID_END_HOUR = 23
 export const CALENDAR_HOUR_HEIGHT_PX = 48
 export const CALENDAR_SNAP_MINUTES = 15
@@ -78,19 +78,58 @@ export function gridHours() {
   return out
 }
 
+export function gridHourCount() {
+  return GRID_END_HOUR - GRID_START_HOUR + 1
+}
+
+/** Default fixed height for scrollable day view (hour slots × px). */
+export function defaultGridHeightPx() {
+  return gridHourCount() * CALENDAR_HOUR_HEIGHT_PX
+}
+
+function pxPerMinuteForGrid(gridHeightPx: number) {
+  return gridHeightPx / (gridHourCount() * 60)
+}
+
 /** Y offset (px) for the current-time indicator in the time grid, or null if outside visible hours. */
-export function nowLineTopPx(now: Date) {
+export function nowLineTopPx(now: Date, gridHeightPx = defaultGridHeightPx()) {
   const gridStartMin = GRID_START_HOUR * 60
   const gridEndMin = (GRID_END_HOUR + 1) * 60
   const min = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60
   if (min < gridStartMin || min > gridEndMin) return null
-  const pxPerMin = CALENDAR_HOUR_HEIGHT_PX / 60
-  return (min - gridStartMin) * pxPerMin
+  return (min - gridStartMin) * pxPerMinuteForGrid(gridHeightPx)
 }
 
 export function minutesFromMidnight(iso: string) {
   const d = new Date(iso)
   return d.getHours() * 60 + d.getMinutes()
+}
+
+/** Timed portion of an event visible on `dayKey` (minutes from local midnight). */
+export function timedSegmentOnDay(
+  event: CalendarEvent,
+  dayKey: string,
+): { startMin: number; endMin: number } | null {
+  if (event.allDay) return null
+
+  const startMs = new Date(event.start).getTime()
+  const endMs = new Date(event.end).getTime()
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+    return null
+  }
+
+  const dayStartMs = new Date(`${dayKey}T00:00:00`).getTime()
+  const dayEndMs = dayStartMs + 24 * 60 * 60 * 1000
+  if (endMs <= dayStartMs || startMs >= dayEndMs) return null
+
+  const startDay = eventLocalDayKey(event)
+  const endDay = eventLocalDayKey({ start: event.end, allDay: false })
+
+  const startMin = startDay === dayKey ? minutesFromMidnight(event.start) : 0
+  const endMin = endDay === dayKey ? minutesFromMidnight(event.end) : 24 * 60
+
+  if (endMin <= startMin) return null
+  return { startMin, endMin }
 }
 
 export function snapGridMinutes(minutes: number, step = CALENDAR_SNAP_MINUTES) {
@@ -104,21 +143,63 @@ export function clampGridMinutes(minutes: number) {
 }
 
 /** Minutes from grid top (px) in the visible time grid. */
-export function minutesFromGridOffsetY(offsetY: number) {
+export function minutesFromGridOffsetY(offsetY: number, gridHeightPx = defaultGridHeightPx()) {
   const gridStartMin = GRID_START_HOUR * 60
-  const pxPerMin = CALENDAR_HOUR_HEIGHT_PX / 60
-  return clampGridMinutes(gridStartMin + offsetY / pxPerMin)
+  const spanMin = gridHourCount() * 60
+  const ratio = gridHeightPx > 0 ? Math.max(0, Math.min(1, offsetY / gridHeightPx)) : 0
+  return clampGridMinutes(gridStartMin + ratio * spanMin)
+}
+
+export function addDaysToDateKey(dayKey: string, days: number) {
+  const d = new Date(`${dayKey}T12:00:00`)
+  d.setDate(d.getDate() + days)
+  return dateKeyFromDate(d)
 }
 
 export function localDateTimeFromDayAndMinutes(dayKey: string, minutes: number) {
+  if (minutes >= 24 * 60) {
+    const days = Math.floor(minutes / (24 * 60))
+    const rest = minutes % (24 * 60)
+    return localDateTimeFromDayAndMinutes(addDaysToDateKey(dayKey, days), rest)
+  }
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   return `${dayKey}T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`
 }
 
-export function timeSelectionStyle(startMin: number, endMin: number) {
+/** Map grid selection on one day to wall-clock start/end (handles overnight end). */
+export function normalizedEventRangeFromDay(
+  dayKey: string,
+  startMin: number,
+  endMin: number,
+): { start: string; end: string } {
+  let endDay = dayKey
+  let endM = endMin
+
+  const rolledPastMidnight = endM >= 24 * 60
+  if (rolledPastMidnight) {
+    const days = Math.floor(endM / (24 * 60))
+    endM %= 24 * 60
+    endDay = addDaysToDateKey(dayKey, days)
+  } else if (endM <= startMin) {
+    endDay = addDaysToDateKey(dayKey, 1)
+  }
+
+  const start = localDateTimeFromDayAndMinutes(dayKey, startMin)
+  let end = localDateTimeFromDayAndMinutes(endDay, endM)
+  if (new Date(end).getTime() <= new Date(start).getTime()) {
+    end = localDateTimeFromDayAndMinutes(addDaysToDateKey(endDay, 1), endM)
+  }
+  return { start, end }
+}
+
+export function timeSelectionStyle(
+  startMin: number,
+  endMin: number,
+  gridHeightPx = defaultGridHeightPx(),
+) {
   const gridStartMin = GRID_START_HOUR * 60
-  const pxPerMin = CALENDAR_HOUR_HEIGHT_PX / 60
+  const pxPerMin = pxPerMinuteForGrid(gridHeightPx)
   const topMin = Math.min(startMin, endMin)
   const bottomMin = Math.max(startMin, endMin)
   const heightMin = Math.max(CALENDAR_SNAP_MINUTES, bottomMin - topMin)
@@ -151,16 +232,21 @@ function blocksOverlap(a: TimedBlock, b: TimedBlock) {
   return ra.start < rb.end - 0.5 && rb.start < ra.end - 0.5
 }
 
-export function layoutTimedBlocks(events: CalendarEvent[], dayKey: string): TimedBlock[] {
+export function layoutTimedBlocks(
+  events: CalendarEvent[],
+  dayKey: string,
+  gridHeightPx = defaultGridHeightPx(),
+): TimedBlock[] {
   const gridStartMin = GRID_START_HOUR * 60
   const gridEndMin = (GRID_END_HOUR + 1) * 60
-  const pxPerMin = CALENDAR_HOUR_HEIGHT_PX / 60
+  const pxPerMin = pxPerMinuteForGrid(gridHeightPx)
 
   return timedEventsForDay(events, dayKey)
     .map((event) => {
-      const startMin = minutesFromMidnight(event.start)
-      const endMin = Math.max(startMin + 15, minutesFromMidnight(event.end))
-      const clampStart = Math.max(startMin, gridStartMin)
+      const segment = timedSegmentOnDay(event, dayKey)
+      if (!segment) return null
+      const endMin = Math.max(segment.startMin + 15, segment.endMin)
+      const clampStart = Math.max(segment.startMin, gridStartMin)
       const clampEnd = Math.min(endMin, gridEndMin)
       if (clampEnd <= gridStartMin || clampStart >= gridEndMin) return null
       const topPx = (clampStart - gridStartMin) * pxPerMin
@@ -174,8 +260,9 @@ export function layoutTimedBlocks(events: CalendarEvent[], dayKey: string): Time
 export function layoutTimedBlocksColumns(
   events: CalendarEvent[],
   dayKey: string,
+  gridHeightPx = defaultGridHeightPx(),
 ): TimedBlockLayout[] {
-  const blocks = layoutTimedBlocks(events, dayKey).sort(
+  const blocks = layoutTimedBlocks(events, dayKey, gridHeightPx).sort(
     (a, b) => a.topPx - b.topPx || b.heightPx - a.heightPx,
   )
 

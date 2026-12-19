@@ -19,7 +19,8 @@ const dayCol =
   "grid w-full min-w-0 grid-cols-[3.25rem_repeat(31,minmax(0,1fr))] border-b border-black/6 dark:border-white/8"
 
 export function CalendarYearTable({ months, events, selected, onSelectDay }: Props) {
-  const { overrides, calendarColorsById } = useCalendarColorContext()
+  const { overrides, calendarColorsById, resolvedCalendarColorsById } =
+    useCalendarColorContext()
   return (
     <div className="notch-scroll w-full overflow-x-auto">
       <div className={cn(dayCol, "sticky top-0 z-20 bg-white/95 backdrop-blur-sm dark:bg-[#141414]/95")}>
@@ -50,6 +51,7 @@ export function CalendarYearTable({ months, events, selected, onSelectDay }: Pro
               events={events}
               overrides={overrides}
               calendarColorsById={calendarColorsById}
+              resolvedCalendarColorsById={resolvedCalendarColorsById}
               selected={cell.date === selected}
               onSelectDay={onSelectDay}
             />
@@ -65,6 +67,7 @@ function YearDayCell({
   events,
   overrides,
   calendarColorsById,
+  resolvedCalendarColorsById,
   selected,
   onSelectDay,
 }: {
@@ -72,6 +75,7 @@ function YearDayCell({
   events: CalendarEvent[]
   overrides: Record<string, string>
   calendarColorsById: Record<string, string>
+  resolvedCalendarColorsById: Record<string, string>
   selected: boolean
   onSelectDay: (dayKey: string) => void
 }) {
@@ -114,7 +118,12 @@ function YearDayCell({
               key={event.id}
               className="size-1.5 shrink-0 rounded-full"
               style={{
-                backgroundColor: eventDisplayColor(event, overrides, calendarColorsById),
+                backgroundColor: eventDisplayColor(
+                  event,
+                  overrides,
+                  calendarColorsById,
+                  resolvedCalendarColorsById,
+                ),
               }}
             />
           ))}

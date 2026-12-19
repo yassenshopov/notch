@@ -16,9 +16,15 @@ type Props = {
   clockFormat: ClockFormat
   compact?: boolean
   chip?: boolean
+  /** Month grid: all-day uses chip bars; timed uses dot rows */
+  monthCell?: boolean
   onSelect?: () => void
   onContextMenu?: (clientX: number, clientY: number) => void
   selected?: boolean
+  draggable?: boolean
+  dayKey?: string
+  onMovePointerDown?: (e: React.PointerEvent) => void
+  onConsumeDragClick?: () => boolean
 }
 
 export function CalendarEventRow({
@@ -26,28 +32,53 @@ export function CalendarEventRow({
   clockFormat,
   compact,
   chip,
+  monthCell,
   onSelect,
   onContextMenu,
   selected,
+  draggable,
+  dayKey,
+  onMovePointerDown,
+  onConsumeDragClick,
 }: Props) {
-  const { overrides, calendarColorsById } = useCalendarColorContext()
-  const color = eventDisplayColor(event, overrides, calendarColorsById)
+  const { overrides, calendarColorsById, resolvedCalendarColorsById } =
+    useCalendarColorContext()
+  const color = eventDisplayColor(
+    event,
+    overrides,
+    calendarColorsById,
+    resolvedCalendarColorsById,
+  )
   const pending = isOptimisticCalendarEventId(event.id)
 
-  if (chip) {
+  const monthChip = monthCell && event.allDay
+  const monthDot = monthCell && !event.allDay
+
+  const monthCellButtonProps = {
+    type: "button" as const,
+    onClick: () => {
+      if (onConsumeDragClick?.()) return
+      onSelect?.()
+    },
+    onPointerDown: draggable ? onMovePointerDown : undefined,
+    onContextMenu: (e: React.MouseEvent) => {
+      if (!onContextMenu) return
+      e.preventDefault()
+      e.stopPropagation()
+      onContextMenu(e.clientX, e.clientY)
+    },
+    "data-calendar-day": dayKey,
+    title: event.summary,
+  }
+
+  if (chip || monthChip) {
     const textColor = textColorOnSolidCalendarColor(color)
     return (
       <button
-        type="button"
-        onClick={onSelect}
-        onContextMenu={(e) => {
-          if (!onContextMenu) return
-          e.preventDefault()
-          e.stopPropagation()
-          onContextMenu(e.clientX, e.clientY)
-        }}
+        {...monthCellButtonProps}
         className={cn(
-          "mb-0.5 flex w-full min-w-0 items-center gap-1 rounded-none px-1 py-0.5 text-left text-[10px] font-medium leading-none",
+          "mb-0.5 flex h-5 w-full min-w-0 touch-none select-none items-center gap-1 rounded-none px-1 text-left text-[10px] font-medium leading-none",
+          draggable && "cursor-grab active:cursor-grabbing",
           selected && "brightness-[0.92] dark:brightness-110",
           pending && "opacity-70",
         )}
@@ -55,14 +86,37 @@ export function CalendarEventRow({
           backgroundColor: color,
           color: textColor,
         }}
-        title={event.summary}
       >
         <CalendarEventPeopleAvatars event={event} size="xs" className="mr-0.5 self-center" />
-        {!event.allDay ? (
+        {!event.allDay && !monthChip ? (
           <span className="shrink-0 tabular-nums opacity-80">
             {formatClock(event.start, clockFormat).replace(/\s/g, "")}
           </span>
         ) : null}
+        <span className="min-w-0 truncate">{event.summary}</span>
+      </button>
+    )
+  }
+
+  if (monthDot) {
+    return (
+      <button
+        {...monthCellButtonProps}
+        className={cn(
+          "mb-0.5 flex w-full min-w-0 touch-none select-none items-center gap-1 rounded-sm px-0.5 py-px text-left text-[10px] font-medium leading-none text-black/80 dark:text-white/85",
+          draggable && "cursor-grab active:cursor-grabbing",
+          selected && "bg-black/8 dark:bg-white/10",
+          pending && "opacity-70",
+        )}
+      >
+        <span
+          className="size-2 shrink-0 rounded-full"
+          style={{ backgroundColor: color }}
+          aria-hidden
+        />
+        <span className="shrink-0 tabular-nums text-black/45 dark:text-white/45">
+          {formatClock(event.start, clockFormat).replace(/\s/g, "")}
+        </span>
         <span className="min-w-0 truncate">{event.summary}</span>
       </button>
     )

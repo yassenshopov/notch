@@ -9,10 +9,12 @@ import {
   type CalendarSource,
   type CreateCalendarEventInput,
 } from "../../lib/calendar"
-import { localDateTimeFromDayAndMinutes } from "../../lib/calendar-views"
+import { normalizedEventRangeFromDay } from "../../lib/calendar-views"
+import { usePeopleOptional } from "../../context/PeopleContext"
 import { notchUi } from "../../lib/island-motion"
 import { formatClock } from "../../lib/utils"
 import { CalendarActiveCalendarPicker } from "./CalendarActiveCalendarPicker"
+import { CalendarGuestAvatar } from "./CalendarGuestAvatar"
 
 export type CalendarCreateDraft = {
   dayKey: string
@@ -42,13 +44,22 @@ export function CalendarCreateEventModal({
   const [title, setTitle] = useState("")
   const [calendarId, setCalendarId] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [peopleQuery, setPeopleQuery] = useState("")
+  const [selectedPersonIds, setSelectedPersonIds] = useState<string[]>([])
+  const peopleCtx = usePeopleOptional()
+  const peopleConfigured = peopleCtx?.configured ?? false
+  const people = peopleCtx?.people ?? []
 
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, [])
 
-  const previewEvent = useMemo((): CalendarEvent | null => {
+  const range = useMemo(() => {
     if (!draft) return null
-    const start = localDateTimeFromDayAndMinutes(draft.dayKey, draft.startMin)
-    const end = localDateTimeFromDayAndMinutes(draft.dayKey, draft.endMin)
+    return normalizedEventRangeFromDay(draft.dayKey, draft.startMin, draft.endMin)
+  }, [draft])
+
+  const previewEvent = useMemo((): CalendarEvent | null => {
+    if (!draft || !range) return null
+    const { start, end } = range
     return {
       id: "draft",
       summary: title.trim() || "(No title)",
@@ -58,12 +69,36 @@ export function CalendarCreateEventModal({
       location: null,
       joinUrl: null,
     }
-  }, [draft, title])
+  }, [draft, range, title])
+
+  const peopleChoices = useMemo(() => {
+    const picked = new Set(selectedPersonIds)
+    const q = peopleQuery.trim().toLowerCase()
+    return people.filter((p) => {
+      if (picked.has(p.id)) return false
+      if (!q) return true
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.email?.toLowerCase().includes(q) ||
+        (p.nicknames ?? []).some((n) => n.toLowerCase().includes(q))
+      )
+    })
+  }, [people, peopleQuery, selectedPersonIds])
+
+  const selectedPeople = useMemo(
+    () =>
+      selectedPersonIds
+        .map((id) => people.find((p) => p.id === id))
+        .filter((p): p is NonNullable<typeof p> => p != null),
+    [people, selectedPersonIds],
+  )
 
   useEffect(() => {
     if (!open) return
     setTitle("")
     setError(null)
+    setPeopleQuery("")
+    setSelectedPersonIds([])
     const preferred =
       defaultCalendarId && calendars.some((c) => c.id === defaultCalendarId)
         ? defaultCalendarId
@@ -84,7 +119,7 @@ export function CalendarCreateEventModal({
   }, [open, onClose])
 
   const save = () => {
-    if (!draft) return
+    if (!draft || !range) return
     const summary = title.trim()
     if (!summary) {
       setError("Add a title")
@@ -98,9 +133,10 @@ export function CalendarCreateEventModal({
     onSave({
       calendarId,
       summary,
-      start: localDateTimeFromDayAndMinutes(draft.dayKey, draft.startMin),
-      end: localDateTimeFromDayAndMinutes(draft.dayKey, draft.endMin),
+      start: range.start,
+      end: range.end,
       timeZone,
+      personIds: selectedPersonIds.length > 0 ? [...selectedPersonIds] : undefined,
     })
     onClose()
   }
@@ -125,7 +161,7 @@ export function CalendarCreateEventModal({
           role="presentation"
         >
           <motion.div
-            className="flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-black/10 bg-[#f7f7f5] shadow-2xl dark:border-white/10 dark:bg-[#161616]"
+            className="flex max-h-[min(36rem,90vh)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-black/10 bg-[#f7f7f5] dark:border-white/10 dark:bg-[#161616]"
             initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
@@ -152,7 +188,7 @@ export function CalendarCreateEventModal({
               </button>
             </div>
 
-            <motion.div className="space-y-5 px-6 py-5" layout>
+            <motion.div className="notch-scroll min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5" layout>
               <input
                 type="text"
                 value={title}
@@ -191,6 +227,78 @@ export function CalendarCreateEventModal({
                   Turn on at least one calendar in the sidebar to create events.
                 </p>
               )}
+
+              {peopleConfigured ? (
+                <motion.div layout="position" className="block">
+                  <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40 dark:text-white/40">
+                    People in Notch
+                  </span>
+                  {selectedPeople.length > 0 ? (
+                    <ul className="mb-2 flex flex-wrap gap-1.5">
+                      {selectedPeople.map((person) => (
+                        <li key={person.id}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedPersonIds((ids) => ids.filter((id) => id !== person.id))
+                            }
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-black/10 bg-white/70 py-0.5 pl-0.5 pr-2 text-left text-[12px] font-medium dark:border-white/12 dark:bg-white/10"
+                          >
+                            <CalendarGuestAvatar
+                              email={`notch-person:${person.id}`}
+                              name={person.name}
+                              imageUrl={person.imageUrl}
+                              className="size-6 text-[9px]"
+                            />
+                            <span className="truncate">{person.name}</span>
+                            <X className="size-3 shrink-0 text-black/40 dark:text-white/40" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <input
+                    value={peopleQuery}
+                    onChange={(e) => setPeopleQuery(e.target.value)}
+                    placeholder="Search to link people…"
+                    className="w-full rounded-lg border border-black/10 bg-white px-2.5 py-1.5 text-[13px] dark:border-white/12 dark:bg-black/20"
+                  />
+                  {peopleQuery.trim() ? (
+                    <ul className="mt-1.5 max-h-32 space-y-0.5 overflow-y-auto">
+                      {peopleChoices.length === 0 ? (
+                        <li className="px-1 py-1.5 text-[12px] text-black/45 dark:text-white/45">
+                          No matches.
+                        </li>
+                      ) : (
+                        peopleChoices.slice(0, 8).map((person) => (
+                          <li key={person.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedPersonIds((ids) => [...ids, person.id])
+                                setPeopleQuery("")
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-black/5 dark:hover:bg-white/8"
+                            >
+                              <CalendarGuestAvatar
+                                email={`notch-person:${person.id}`}
+                                name={person.name}
+                                imageUrl={person.imageUrl}
+                                className="size-7 text-[10px]"
+                              />
+                              <span className="truncate font-medium">{person.name}</span>
+                            </button>
+                          </li>
+                        ))
+                      )}
+                    </ul>
+                  ) : (
+                    <p className="mt-1.5 text-[11px] text-black/40 dark:text-white/40">
+                      Links are saved when the event is created.
+                    </p>
+                  )}
+                </motion.div>
+              ) : null}
 
               {error ? <p className="text-[12px] text-red-500">{error}</p> : null}
             </motion.div>

@@ -79,7 +79,7 @@ export function CalendarPeriodPickerButton({ mode, anchor, onApply }: Props) {
         <div
           role="dialog"
           aria-label="Choose date"
-          className="absolute top-full left-1/2 z-50 mt-1.5 -translate-x-1/2 rounded-xl border border-black/10 bg-[#f7f7f7] p-3 shadow-xl dark:border-white/12 dark:bg-[#1a1a1a]"
+          className="absolute top-full left-1/2 z-50 mt-1.5 -translate-x-1/2 rounded-xl border border-black/10 bg-[#f7f7f7] p-3 dark:border-white/12 dark:bg-[#1a1a1a]"
           onClick={(e) => e.stopPropagation()}
         >
           {mode === "year" ? (
@@ -242,7 +242,7 @@ function DayPicker({
           </div>
         ))}
         {grid.cells.map((cell, i) => {
-          if (!cell.inMonth || !cell.date) {
+          if (!cell.date) {
             return <div key={`pad-${i}`} className="size-8" aria-hidden />
           }
           const inWeek = weekKeys?.has(cell.date)
@@ -260,6 +260,12 @@ function DayPicker({
                 !selected &&
                   !inWeek &&
                   !cell.isToday &&
+                  !cell.inMonth &&
+                  "text-black/35 hover:bg-black/[0.04] dark:text-white/40 dark:hover:bg-white/[0.06]",
+                !selected &&
+                  !inWeek &&
+                  !cell.isToday &&
+                  cell.inMonth &&
                   "text-black/80 hover:bg-black/[0.06] dark:text-white/85 dark:hover:bg-white/[0.08]",
               )}
             >

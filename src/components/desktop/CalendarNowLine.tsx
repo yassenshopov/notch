@@ -1,9 +1,13 @@
 import { useClock } from "../../hooks/useClock"
-import { nowLineTopPx } from "../../lib/calendar-views"
+import { defaultGridHeightPx, nowLineTopPx } from "../../lib/calendar-views"
 
-export function CalendarNowLine() {
+export function CalendarNowLine({
+  gridHeightPx = defaultGridHeightPx(),
+}: {
+  gridHeightPx?: number
+}) {
   const now = useClock()
-  const top = nowLineTopPx(now)
+  const top = nowLineTopPx(now, gridHeightPx)
   if (top == null) return null
 
   return (

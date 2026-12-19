@@ -72,6 +72,7 @@ type Props = {
   error: string | null
   weatherLoading: boolean
   status: SpotifyStatus
+  spotifyLoading: boolean
   connecting: boolean
   connect: () => Promise<unknown>
   disconnect: () => void
@@ -133,6 +134,7 @@ export function NotchActivePanel(props: Props) {
     data,
     error,
     status,
+    spotifyLoading,
     connecting,
     connect,
     disconnect,
@@ -379,6 +381,7 @@ export function NotchActivePanel(props: Props) {
     body = (
       <SpotifyPanel
         status={status}
+        loading={spotifyLoading}
         connecting={connecting}
         palette={spotifyPanelThemed ? albumPalette : null}
         onAction={(a) => void action(a)}
@@ -404,7 +407,9 @@ export function NotchActivePanel(props: Props) {
       className={
         layout === "compact"
           ? "flex h-full min-h-0 flex-col"
-          : "min-h-0 w-full shrink-0"
+          : activePanel === "calendar"
+            ? "flex h-full min-h-0 w-full flex-1 flex-col"
+            : "min-h-0 w-full shrink-0"
       }
     >
       <Suspense fallback={<PanelLazyFallback />}>{wrap(body)}</Suspense>

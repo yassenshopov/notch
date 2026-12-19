@@ -13,6 +13,9 @@ const CALLBACK_PORT = 43112
 let calendarAuthInFlight = false
 const CACHE_MS = 5 * 60 * 1000
 const CALENDAR_DB_STALE_MS = 30 * 60 * 1000
+/** How far back / forward to expand recurring instances (Google events.list timeMin/timeMax). */
+const CALENDAR_SYNC_PAST_MONTHS = 12
+const CALENDAR_SYNC_FUTURE_YEARS = 5
 const kv = require("./snapshot-kv.cjs")
 const { readTokenFile, writeTokenFile, clearTokenFile } = require("./secure-token-file.cjs")
 const CALENDAR_KV_NS = "calendar"
@@ -269,11 +272,27 @@ async function googleCalendarFetch(pathname, options = {}, allow401Retry = true)
   return res
 }
 
-/** Window for month navigation: 12 months back through ~3 months ahead. */
+/** Sync window for events.list (singleEvents=true expands recurrence inside this range). */
 function eventTimeRange() {
   const now = new Date()
-  const timeMin = new Date(now.getFullYear(), now.getMonth() - 12, 1, 0, 0, 0, 0)
-  const timeMax = new Date(now.getFullYear(), now.getMonth() + 4, 0, 23, 59, 59, 999)
+  const timeMin = new Date(
+    now.getFullYear(),
+    now.getMonth() - CALENDAR_SYNC_PAST_MONTHS,
+    1,
+    0,
+    0,
+    0,
+    0,
+  )
+  const timeMax = new Date(
+    now.getFullYear() + CALENDAR_SYNC_FUTURE_YEARS,
+    now.getMonth() + 1,
+    0,
+    23,
+    59,
+    59,
+    999,
+  )
   return {
     timeMin: timeMin.toISOString(),
     timeMax: timeMax.toISOString(),
@@ -549,10 +568,16 @@ async function createEvent(payload) {
     return { ok: false, error: "invalid_payload" }
   }
 
+  const scheduleFields = scheduleFieldsFromPayload({
+    start,
+    end,
+    allDay: false,
+    timeZone,
+  })
   const body = {
     summary,
-    start: { dateTime: start, timeZone },
-    end: { dateTime: end, timeZone },
+    start: scheduleFields.start,
+    end: scheduleFields.end,
     ...(location ? { location } : {}),
   }
 
@@ -607,6 +632,98 @@ async function deleteEvent(payload) {
 
   cache = { at: 0, events: cache.events, calendars: cache.calendars }
   return { ok: true }
+}
+
+function scheduleFieldsFromPayload({ start, end, allDay, timeZone }) {
+  if (allDay) {
+    return {
+      start: { date: start.slice(0, 10) },
+      end: { date: end.slice(0, 10) },
+    }
+  }
+  const hasOffset =
+    /[+-]\d{2}:\d{2}$/.test(start) ||
+    start.endsWith("Z") ||
+    /[+-]\d{2}:\d{2}$/.test(end) ||
+    end.endsWith("Z")
+  if (hasOffset) {
+    return {
+      start: { dateTime: start },
+      end: { dateTime: end },
+    }
+  }
+  return {
+    start: { dateTime: start, timeZone },
+    end: { dateTime: end, timeZone },
+  }
+}
+
+function applyScheduleFieldsToEvent(existing, scheduleFields, allDay) {
+  const next = { ...existing }
+  if (allDay) {
+    next.start = { date: scheduleFields.start.date }
+    next.end = { date: scheduleFields.end.date }
+    return next
+  }
+  next.start = { ...scheduleFields.start }
+  next.end = { ...scheduleFields.end }
+  if (next.start) delete next.start.date
+  if (next.end) delete next.end.date
+  return next
+}
+
+async function updateEvent(payload) {
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "invalid_payload" }
+  }
+
+  const calendarId = typeof payload.calendarId === "string" ? payload.calendarId.trim() : ""
+  const eventId = typeof payload.eventId === "string" ? payload.eventId.trim() : ""
+  const start = typeof payload.start === "string" ? payload.start.trim() : ""
+  const end = typeof payload.end === "string" ? payload.end.trim() : ""
+  const allDay = payload.allDay === true
+  const timeZone =
+    typeof payload.timeZone === "string" && payload.timeZone.trim()
+      ? payload.timeZone.trim()
+      : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+
+  if (!calendarId || !eventId || !start || !end) {
+    return { ok: false, error: "invalid_payload" }
+  }
+
+  const scheduleFields = scheduleFieldsFromPayload({ start, end, allDay, timeZone })
+  const path = `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`
+
+  const getRes = await googleCalendarFetch(path)
+  if (!getRes.ok) {
+    if (getRes.status === 401 || getRes.status === 403) {
+      return { ok: false, error: "calendar_write_denied" }
+    }
+    return { ok: false, error: "update_failed" }
+  }
+  const existing = await getRes.json()
+  const body = applyScheduleFieldsToEvent(existing, scheduleFields, allDay)
+  const res = await googleCalendarFetch(path, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, error: "calendar_write_denied" }
+    }
+    return { ok: false, error: "update_failed" }
+  }
+
+  const item = await res.json()
+  const calendars = await fetchCalendarList()
+  const calMeta = calendars.find((c) => c.id === calendarId)
+  const calendarSummary = calMeta?.summary || null
+  const calendarColor = calMeta?.color || DEFAULT_CALENDAR_COLOR
+  const event = mapGcalEvent(item, calendarId, calendarSummary, calendarColor)
+  cache = { at: 0, events: cache.events, calendars: cache.calendars }
+  return { ok: true, event }
 }
 
 async function moveEvent(payload) {
@@ -666,6 +783,7 @@ module.exports = {
   disconnect,
   createEvent,
   deleteEvent,
+  updateEvent,
   moveEvent,
   isConfigured,
   isConnected,

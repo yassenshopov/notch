@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, Download, RefreshCw, Settings } from "lucide-react"
 import { useSettings } from "../../config/settings-store"
+import { usePeopleOptional } from "../../context/PeopleContext"
 import type { ClockFormat } from "../../config/settings"
 import type { CalendarEvent, CalendarSnapshot, CreateCalendarEventInput } from "../../lib/calendar"
 import {
@@ -8,6 +9,8 @@ import {
   createGoogleCalendarEvent,
   deleteGoogleCalendarEvent,
   moveGoogleCalendarEvent,
+  updateGoogleCalendarEvent,
+  wallClockToGoogleDateTime,
   filterEventsByHiddenCalendars,
   googleCalendarEventRef,
   isOptimisticCalendarEventId,
@@ -23,11 +26,12 @@ import {
   startOfMonth,
 } from "../../lib/calendar-month"
 import {
-  allDayEventsForDay,
   buildCalendarYearTable,
   CALENDAR_HOUR_HEIGHT_PX,
   dateKeyFromDate,
+  defaultGridHeightPx,
   eventsForDay,
+  gridHourCount,
   gridHours,
   layoutTimedBlocksColumns,
   nowLineTopPx,
@@ -52,6 +56,10 @@ import { CalendarPeriodPickerButton } from "./CalendarPeriodPicker"
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog"
 import { CalendarTimeGridInteraction } from "./CalendarTimeGridInteraction"
 import { TimedEventBlock } from "./TimedEventBlock"
+import { applySchedulePatch } from "../../lib/calendar-schedule"
+import type { CalendarEventSchedulePatch } from "../../lib/calendar-schedule"
+import { layoutEventsForDay } from "./calendar-layout-events"
+import { useCalendarEventScheduleDrag } from "./useCalendarEventScheduleDrag"
 
 function scrollTimeGridToNow(container: HTMLDivElement | null) {
   if (!container) return
@@ -72,7 +80,7 @@ type Props = {
   snapshot: CalendarSnapshot
   clockFormat: ClockFormat
   refreshing?: boolean
-  onRefresh?: () => void
+  onRefresh?: (force?: boolean) => void
   onDisconnect?: () => void
 }
 
@@ -84,8 +92,13 @@ export function CalendarDesktopView({
   onDisconnect,
 }: Props) {
   const settings = useSettings()
+  const peopleCtx = usePeopleOptional()
   const hiddenIds = settings.calendar.hiddenCalendarIds
-  const { overrides: calendarColorOverrides, calendarColorsById } = useCalendarColorContext()
+  const {
+    overrides: calendarColorOverrides,
+    calendarColorsById,
+    resolvedCalendarColorsById,
+  } = useCalendarColorContext()
   const [mode, setMode] = useState<CalendarViewMode>("month")
   const [anchor, setAnchor] = useState(() => startOfMonth(new Date()))
   const [selected, setSelected] = useState(() => dateKeyFromDate(new Date()))
@@ -105,6 +118,12 @@ export function CalendarDesktopView({
   const [yearDayDialogKey, setYearDayDialogKey] = useState<string | null>(null)
   const [calendarSettingsOpen, setCalendarSettingsOpen] = useState(false)
   const [movingCalendar, setMovingCalendar] = useState(false)
+
+  const requestSnapshotRefresh = useCallback(() => {
+    setOptimisticEvents([])
+    setActionError(null)
+    onRefresh?.(true)
+  }, [onRefresh])
 
   const calendars = useMemo(
     () => withCalendarColorOverrides(mergeCalendarSources(snapshot), calendarColorOverrides),
@@ -145,17 +164,18 @@ export function CalendarDesktopView({
 
   const saveCreatedEvent = useCallback(
     (input: CreateCalendarEventInput) => {
-      const cal = activeWritableCalendars.find((c) => c.id === input.calendarId)
+      const { personIds, ...createInput } = input
+      const cal = activeWritableCalendars.find((c) => c.id === createInput.calendarId)
       const tempId = `optimistic:${crypto.randomUUID()}`
       const optimistic: CalendarEvent = {
         id: tempId,
-        summary: input.summary,
-        start: input.start,
-        end: input.end,
+        summary: createInput.summary,
+        start: createInput.start,
+        end: createInput.end,
         allDay: false,
-        location: input.location ?? null,
+        location: createInput.location ?? null,
         joinUrl: null,
-        calendarId: input.calendarId,
+        calendarId: createInput.calendarId,
         calendarName: cal?.summary ?? null,
         color: cal?.color ?? null,
       }
@@ -176,10 +196,15 @@ export function CalendarDesktopView({
         setOptimisticEvents((prev) =>
           prev.map((e) => (e.id === tempId ? result.event : e)),
         )
-        void onRefresh?.()
+        if (personIds?.length && peopleCtx?.linkToEvent) {
+          for (const personId of personIds) {
+            await peopleCtx.linkToEvent(result.event, personId)
+          }
+        }
+        requestSnapshotRefresh()
       })()
     },
-    [activeWritableCalendars, onRefresh],
+    [activeWritableCalendars, peopleCtx, requestSnapshotRefresh],
   )
 
   const openEventContextMenu = useCallback(
@@ -231,9 +256,73 @@ export function CalendarDesktopView({
         )
         return
       }
-      void onRefresh?.()
+      requestSnapshotRefresh()
     })()
-  }, [deleteTarget, deleting, detailEventId, onRefresh])
+  }, [deleteTarget, deleting, detailEventId, requestSnapshotRefresh])
+
+  const rescheduleEvent = useCallback(
+    (event: CalendarEvent, patch: CalendarEventSchedulePatch) => {
+      if (!canDeleteCalendarEvent(event, calendars)) return
+
+      const optimistic = applySchedulePatch(event, patch)
+      setActionError(null)
+      setOptimisticEvents((prev) => {
+        const rest = prev.filter((e) => e.id !== event.id)
+        return [...rest, optimistic]
+      })
+
+      if (isOptimisticCalendarEventId(event.id)) return
+
+      const ref = googleCalendarEventRef(event)
+      if (!ref) {
+        setOptimisticEvents((prev) => prev.filter((e) => e.id !== event.id))
+        setActionError("Could not update event. Try again.")
+        return
+      }
+
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+      void (async () => {
+        const result = await updateGoogleCalendarEvent({
+          calendarId: ref.calendarId,
+          eventId: ref.eventId,
+          start: patch.allDay
+            ? patch.start.slice(0, 10)
+            : wallClockToGoogleDateTime(patch.start),
+          end: patch.allDay ? patch.end.slice(0, 10) : wallClockToGoogleDateTime(patch.end),
+          allDay: patch.allDay,
+          priorAllDay: event.allDay,
+          timeZone,
+        })
+        if (!result.ok) {
+          setOptimisticEvents((prev) => prev.filter((e) => e.id !== event.id))
+          setActionError(
+            result.error === "calendar_write_denied"
+              ? "Could not update event. Reconnect Google Calendar to allow changes."
+              : result.error === "unavailable"
+                ? "Could not update event. Restart Notch to load the latest app."
+                : "Could not update event. Try again.",
+          )
+          requestSnapshotRefresh()
+          return
+        }
+        setOptimisticEvents((prev) =>
+          prev.map((e) => (e.id === event.id ? result.event : e)),
+        )
+        requestSnapshotRefresh()
+      })()
+    },
+    [calendars, requestSnapshotRefresh],
+  )
+
+  const scheduleDrag = useCalendarEventScheduleDrag({
+    enabled: activeWritableCalendars.length > 0,
+    onCommit: rescheduleEvent,
+  })
+
+  const canDragEvent = useCallback(
+    (event: CalendarEvent) => canDeleteCalendarEvent(event, calendars),
+    [calendars],
+  )
 
   const moveEventToCalendar = useCallback(
     (event: CalendarEvent, destinationCalendarId: string) => {
@@ -282,10 +371,10 @@ export function CalendarDesktopView({
         }
         setOptimisticEvents((prev) => prev.map((e) => (e.id === newId ? result.event : e)))
         setDetailEventId((id) => (id === newId ? result.event.id : id))
-        void onRefresh?.()
+        requestSnapshotRefresh()
       })()
     },
-    [activeWritableCalendars, calendars, onRefresh],
+    [activeWritableCalendars, calendars, requestSnapshotRefresh],
   )
 
   const detailEvent = useMemo(
@@ -296,9 +385,22 @@ export function CalendarDesktopView({
   const month = useMemo(
     () =>
       mode === "month"
-        ? buildCalendarMonth(events, anchor, calendarColorOverrides, calendarColorsById)
+        ? buildCalendarMonth(
+            events,
+            anchor,
+            calendarColorOverrides,
+            calendarColorsById,
+            resolvedCalendarColorsById,
+          )
         : null,
-    [events, anchor, mode, calendarColorOverrides, calendarColorsById],
+    [
+      events,
+      anchor,
+      mode,
+      calendarColorOverrides,
+      calendarColorsById,
+      resolvedCalendarColorsById,
+    ],
   )
 
   const week = useMemo(() => (mode === "week" ? weekDays(anchor) : null), [anchor, mode])
@@ -374,17 +476,21 @@ export function CalendarDesktopView({
   }
 
   const hours = gridHours()
-  const gridHeight = hours.length * CALENDAR_HOUR_HEIGHT_PX
+  const dayGridHeightPx = defaultGridHeightPx()
 
   return (
     <div
       className={cn(
-        "flex flex-col gap-4",
-        mode === "year" ? "min-h-0" : "min-h-[calc(100vh-8rem)]",
+        "flex min-h-0 flex-col gap-3",
+        mode === "year"
+          ? "min-h-0 h-full overflow-y-auto"
+          : mode === "month"
+            ? "h-full min-h-0 flex-1 overflow-hidden"
+            : "h-full min-h-0 flex-1 overflow-hidden",
       )}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -457,7 +563,7 @@ export function CalendarDesktopView({
               aria-label="Refresh calendar"
               title="Refresh calendar"
               disabled={refreshing}
-              onClick={() => onRefresh()}
+              onClick={requestSnapshotRefresh}
               className={iconCircleBtn}
             >
               <RefreshCw
@@ -487,7 +593,9 @@ export function CalendarDesktopView({
         <div
           className={cn(
             "w-full overflow-hidden rounded-2xl border border-black/8 bg-white/50 dark:border-white/10 dark:bg-white/[0.03]",
-            mode === "year" ? "min-h-0" : "min-h-[480px]",
+            mode === "year"
+              ? "min-h-0"
+              : "flex h-full min-h-0 flex-1 flex-col",
           )}
         >
           {mode === "month" && month ? (
@@ -502,6 +610,8 @@ export function CalendarDesktopView({
                 setDetailEventId(id)
               }}
               onEventContextMenu={openEventContextMenu}
+              canDragEvent={canDragEvent}
+              scheduleDrag={scheduleDrag}
             />
           ) : null}
           {mode === "week" && week ? (
@@ -511,11 +621,12 @@ export function CalendarDesktopView({
               selected={selected}
               clockFormat={clockFormat}
               hours={hours}
-              gridHeight={gridHeight}
               onSelectDay={setSelected}
               onSelectEvent={setDetailEventId}
               onCommitTime={setCreateDraft}
               onEventContextMenu={openEventContextMenu}
+              canDragEvent={canDragEvent}
+              scheduleDrag={scheduleDrag}
             />
           ) : null}
           {mode === "day" ? (
@@ -524,11 +635,13 @@ export function CalendarDesktopView({
               events={events}
               clockFormat={clockFormat}
               hours={hours}
-              gridHeight={gridHeight}
+              gridHeightPx={dayGridHeightPx}
               onSelectEvent={setDetailEventId}
               selectedEventId={detailEventId}
               onCommitTime={setCreateDraft}
               onEventContextMenu={openEventContextMenu}
+              canDragEvent={canDragEvent}
+              scheduleDrag={scheduleDrag}
             />
           ) : null}
           {mode === "year" && yearTable ? (
@@ -611,6 +724,8 @@ export function CalendarDesktopView({
 
 type EventContextHandler = (event: CalendarEvent, clientX: number, clientY: number) => void
 
+type ScheduleDrag = ReturnType<typeof useCalendarEventScheduleDrag>
+
 function MonthGrid({
   month,
   events,
@@ -619,6 +734,8 @@ function MonthGrid({
   onSelectDay,
   onSelectEvent,
   onEventContextMenu,
+  canDragEvent,
+  scheduleDrag,
 }: {
   month: ReturnType<typeof buildCalendarMonth>
   events: CalendarEvent[]
@@ -627,44 +744,61 @@ function MonthGrid({
   onSelectDay: (key: string) => void
   onSelectEvent: (id: string, day: string) => void
   onEventContextMenu: EventContextHandler
+  canDragEvent: (event: CalendarEvent) => boolean
+  scheduleDrag: ScheduleDrag
 }) {
   return (
-    <div className="grid grid-cols-7">
-      {WEEKDAY_HEADERS.map((d) => (
-        <div
-          key={d}
-          className="border-b border-black/8 py-2 text-center text-[11px] font-semibold text-black/45 dark:border-white/10 dark:text-white/45"
-        >
-          {d}
-        </div>
-      ))}
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+      <div className="grid shrink-0 grid-cols-7">
+        {WEEKDAY_HEADERS.map((d) => (
+          <div
+            key={d}
+            className="border-b border-black/8 py-2 text-center text-[11px] font-semibold text-black/45 dark:border-white/10 dark:text-white/45"
+          >
+            {d}
+          </div>
+        ))}
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
       {month.cells.map((cell, i) => {
-        if (!cell.inMonth || !cell.date) {
+        if (!cell.date) {
           return (
             <div
-              key={`pad-${i}`}
-              className="min-h-[7.5rem] border-b border-r border-black/5 bg-black/[0.02] dark:border-white/5 dark:bg-white/[0.02]"
+              key={`empty-${i}`}
+              className="h-full min-h-0 border-b border-r border-black/5 dark:border-white/5"
             />
           )
         }
-        const dayEvents = eventsForDay(events, cell.date)
+        const dayEvents = layoutEventsForDay(events, cell.date, scheduleDrag.preview).sort(
+          (a, b) => {
+            if (a.allDay !== b.allDay) return a.allDay ? -1 : 1
+            return new Date(a.start).getTime() - new Date(b.start).getTime()
+          },
+        )
         const active = cell.date === selected
         return (
           <div
             key={cell.date}
+            data-calendar-day={cell.date}
+            data-calendar-drop="all-day"
             className={cn(
-              "flex min-h-[7.5rem] flex-col border-b border-r border-black/8 p-1 dark:border-white/10",
-              active && "bg-[#4285f4]/8",
-              cell.isToday && "bg-black/[0.03] dark:bg-white/[0.04]",
+              "flex h-full min-h-0 flex-col border-b border-r p-1",
+              cell.inMonth
+                ? "border-black/8 dark:border-white/10"
+                : "border-black/5 bg-black/[0.015] dark:border-white/5 dark:bg-white/[0.015]",
+              cell.inMonth && active && "bg-[#4285f4]/8",
+              cell.inMonth && cell.isToday && "bg-black/[0.03] dark:bg-white/[0.04]",
             )}
           >
             <button
               type="button"
-              onClick={() => onSelectDay(cell.date!)}
+              onClick={() => onSelectDay(cell.date)}
               className={cn(
                 "mb-1 flex size-7 items-center justify-center self-start rounded-full text-[12px] font-semibold tabular-nums",
-                cell.isToday && "bg-[#4285f4] text-white",
-                active && !cell.isToday && "bg-black/10 dark:bg-white/15",
+                !cell.inMonth && "text-black/35 dark:text-white/35",
+                cell.inMonth && cell.isToday && "bg-[#4285f4] text-white",
+                cell.inMonth && active && !cell.isToday && "bg-black/10 dark:bg-white/15",
+                !cell.inMonth && cell.isToday && "bg-[#4285f4]/75 text-white",
               )}
             >
               {cell.day}
@@ -675,7 +809,11 @@ function MonthGrid({
                   key={event.id}
                   event={event}
                   clockFormat={clockFormat}
-                  chip
+                  monthCell
+                  dayKey={cell.date}
+                  draggable={canDragEvent(event)}
+                  onMovePointerDown={(e) => scheduleDrag.startMove(event, e, cell.date!)}
+                  onConsumeDragClick={scheduleDrag.consumeClickIfDragged}
                   onSelect={() => onSelectEvent(event.id, cell.date!)}
                   onContextMenu={(x, y) => onEventContextMenu(event, x, y)}
                 />
@@ -689,9 +827,12 @@ function MonthGrid({
           </div>
         )
       })}
+      </div>
     </div>
   )
 }
+
+const weekTimeRowClass = `repeat(${gridHourCount()}, minmax(0, 1fr))`
 
 function WeekGrid({
   week,
@@ -699,42 +840,54 @@ function WeekGrid({
   selected,
   clockFormat,
   hours,
-  gridHeight,
   onSelectDay,
   onSelectEvent,
   onCommitTime,
   onEventContextMenu,
+  canDragEvent,
+  scheduleDrag,
 }: {
   week: ReturnType<typeof weekDays>
   selected: string
   clockFormat: ClockFormat
   events: CalendarEvent[]
   hours: number[]
-  gridHeight: number
   onSelectDay: (key: string) => void
   onSelectEvent: (id: string) => void
   onCommitTime: (draft: CalendarCreateDraft) => void
   onEventContextMenu: EventContextHandler
+  canDragEvent: (event: CalendarEvent) => boolean
+  scheduleDrag: ScheduleDrag
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const timeAreaRef = useRef<HTMLDivElement>(null)
+  const [gridHeightPx, setGridHeightPx] = useState(0)
   const weekKey = week.map((d) => d.date).join(",")
-  const showsToday = week.some((d) => d.isToday)
 
   useEffect(() => {
-    if (!showsToday) return
-    const id = window.requestAnimationFrame(() => scrollTimeGridToNow(scrollRef.current))
-    return () => window.cancelAnimationFrame(id)
-  }, [weekKey, showsToday])
+    const el = timeAreaRef.current
+    if (!el) return
+    const sync = () => {
+      const h = el.clientHeight
+      if (h > 0) setGridHeightPx(h)
+    }
+    sync()
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [weekKey])
 
   return (
-    <div className="flex min-h-0 flex-col">
-      <div className="grid grid-cols-[3.5rem_repeat(7,1fr)] border-b border-black/8 dark:border-white/10">
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+      <div className="grid shrink-0 grid-cols-[3.5rem_repeat(7,1fr)] border-b border-black/8 dark:border-white/10">
         <div />
         {week.map((d) => {
-          const allDay = allDayEventsForDay(events, d.date)
+          const dayEvents = layoutEventsForDay(events, d.date, scheduleDrag.preview)
+          const allDay = dayEvents.filter((e) => e.allDay)
           return (
             <div
               key={d.date}
+              data-calendar-day={d.date}
+              data-calendar-drop="all-day"
               className={cn(
                 "flex min-w-0 flex-col border-l border-black/8 dark:border-white/10",
                 d.date === selected && "bg-[#4285f4]/10",
@@ -757,62 +910,92 @@ function WeekGrid({
                   {d.dom}
                 </p>
               </button>
-              {allDay.length > 0 ? (
-                <div className="max-h-28 space-y-0.5 overflow-y-auto px-1 pb-1.5">
-                  {allDay.map((event) => (
-                    <CalendarEventRow
-                      key={event.id}
-                      event={event}
-                      clockFormat={clockFormat}
-                      chip
-                      onSelect={() => onSelectEvent(event.id)}
-                      onContextMenu={(x, y) => onEventContextMenu(event, x, y)}
-                    />
-                  ))}
-                </div>
-              ) : null}
+              <div
+                className={cn(
+                  "max-h-28 space-y-0.5 overflow-y-auto px-1 pb-1.5",
+                  allDay.length === 0 && "min-h-5",
+                )}
+              >
+                {allDay.map((event) => (
+                  <CalendarEventRow
+                    key={event.id}
+                    event={event}
+                    clockFormat={clockFormat}
+                    chip
+                    dayKey={d.date}
+                    draggable={canDragEvent(event)}
+                    onMovePointerDown={(e) => scheduleDrag.startMove(event, e, d.date)}
+                    onConsumeDragClick={scheduleDrag.consumeClickIfDragged}
+                    onSelect={() => onSelectEvent(event.id)}
+                    onContextMenu={(x, y) => onEventContextMenu(event, x, y)}
+                  />
+                ))}
+              </div>
             </div>
           )
         })}
       </div>
-      <div ref={scrollRef} className="notch-scroll max-h-[70vh] overflow-auto scroll-smooth">
-        <div className="grid grid-cols-[3.5rem_repeat(7,1fr)]" style={{ minHeight: gridHeight }}>
-          <div className="relative border-r border-black/8 dark:border-white/10">
+      <div ref={timeAreaRef} className="min-h-0 flex-1 overflow-hidden">
+        <div className="grid h-full min-h-0 grid-cols-[3.5rem_repeat(7,1fr)]">
+          <div
+            className="grid h-full min-h-0 border-r border-black/8 dark:border-white/10"
+            style={{ gridTemplateRows: weekTimeRowClass }}
+          >
             {hours.map((h) => (
               <div
                 key={h}
-                className="border-b border-black/5 pr-2 text-right text-[10px] tabular-nums text-black/35 dark:border-white/5 dark:text-white/35"
-                style={{ height: CALENDAR_HOUR_HEIGHT_PX }}
+                className="flex min-h-0 items-start justify-end border-b border-black/5 pr-2 pt-0.5 text-[10px] tabular-nums leading-none text-black/35 dark:border-white/5 dark:text-white/35"
               >
-                {String(h).padStart(2, "0")}:00
+                {formatClock(`2000-01-01T${String(h).padStart(2, "0")}:00:00`, clockFormat)}
               </div>
             ))}
           </div>
           {week.map((d) => (
-            <div key={d.date} className="relative min-w-0 border-l border-black/8 dark:border-white/10">
-              <div className="relative" style={{ height: gridHeight }}>
+            <div
+              key={d.date}
+              data-calendar-day={d.date}
+              data-calendar-drop="time"
+              className="relative h-full min-h-0 border-l border-black/8 dark:border-white/10"
+            >
+              <div
+                className="absolute inset-0 grid min-h-0"
+                style={{ gridTemplateRows: weekTimeRowClass }}
+                aria-hidden
+              >
                 {hours.map((h) => (
-                  <div
-                    key={h}
-                    className="border-b border-black/5 dark:border-white/5"
-                    style={{ height: CALENDAR_HOUR_HEIGHT_PX }}
-                  />
+                  <div key={h} className="min-h-0 border-b border-black/5 dark:border-white/5" />
                 ))}
+              </div>
+              <div className="relative h-full min-h-0">
                 <CalendarTimeGridInteraction
                   dayKey={d.date}
-                  gridHeight={gridHeight}
+                  gridHeightPx={gridHeightPx}
                   onCommit={onCommitTime}
+                  disabled={scheduleDrag.isDragging}
                 />
-                {layoutTimedBlocksColumns(events, d.date).map((layout) => (
-                  <TimedEventBlock
-                    key={layout.event.id}
-                    layout={layout}
-                    clockFormat={clockFormat}
-                    onSelect={() => onSelectEvent(layout.event.id)}
-                    onContextMenu={(x, y) => onEventContextMenu(layout.event, x, y)}
-                  />
-                ))}
-                {d.isToday ? <CalendarNowLine /> : null}
+                {gridHeightPx > 0
+                  ? layoutTimedBlocksColumns(
+                      layoutEventsForDay(events, d.date, scheduleDrag.preview),
+                      d.date,
+                      gridHeightPx,
+                    ).map((layout) => (
+                      <TimedEventBlock
+                        key={layout.event.id}
+                        layout={layout}
+                        clockFormat={clockFormat}
+                        dayKey={d.date}
+                        draggable={canDragEvent(layout.event)}
+                        onMovePointerDown={(e) => scheduleDrag.startMove(layout.event, e, d.date)}
+                        onResizePointerDown={(e) => scheduleDrag.startResize(layout.event, e)}
+                        onConsumeDragClick={scheduleDrag.consumeClickIfDragged}
+                        onSelect={() => onSelectEvent(layout.event.id)}
+                        onContextMenu={(x, y) => onEventContextMenu(layout.event, x, y)}
+                      />
+                    ))
+                  : null}
+                {d.isToday && gridHeightPx > 0 ? (
+                  <CalendarNowLine gridHeightPx={gridHeightPx} />
+                ) : null}
               </div>
             </div>
           ))}
@@ -827,24 +1010,29 @@ function DayGrid({
   events,
   clockFormat,
   hours,
-  gridHeight,
+  gridHeightPx,
   onSelectEvent,
   selectedEventId,
   onCommitTime,
   onEventContextMenu,
+  canDragEvent,
+  scheduleDrag,
 }: {
   dayKey: string
   events: CalendarEvent[]
   clockFormat: ClockFormat
   hours: number[]
-  gridHeight: number
+  gridHeightPx: number
   onSelectEvent: (id: string) => void
   selectedEventId: string | null
   onCommitTime: (draft: CalendarCreateDraft) => void
   onEventContextMenu: EventContextHandler
+  canDragEvent: (event: CalendarEvent) => boolean
+  scheduleDrag: ScheduleDrag
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
-  const allDay = allDayEventsForDay(events, dayKey)
+  const dayEvents = layoutEventsForDay(events, dayKey, scheduleDrag.preview)
+  const allDay = dayEvents.filter((e) => e.allDay)
   const isToday = dateKeyFromDate(new Date()) === dayKey
 
   useEffect(() => {
@@ -854,25 +1042,38 @@ function DayGrid({
   }, [dayKey, isToday])
 
   return (
-    <div className="flex min-h-0 flex-col">
-      {allDay.length > 0 ? (
-        <div className="border-b border-black/8 px-2 py-2 dark:border-white/10">
-          <div className="flex flex-wrap gap-1">
-            {allDay.map((event) => (
-              <CalendarEventRow
-                key={event.id}
-                event={event}
-                clockFormat={clockFormat}
-                chip
-                onSelect={() => onSelectEvent(event.id)}
-                onContextMenu={(x, y) => onEventContextMenu(event, x, y)}
-              />
-            ))}
-          </div>
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+      <div
+        data-calendar-day={dayKey}
+        data-calendar-drop="all-day"
+        className={cn(
+          "border-b border-black/8 px-2 py-2 dark:border-white/10",
+          allDay.length === 0 && "min-h-9",
+        )}
+      >
+        <div className="flex flex-wrap gap-1">
+          {allDay.map((event) => (
+            <CalendarEventRow
+              key={event.id}
+              event={event}
+              clockFormat={clockFormat}
+              chip
+              dayKey={dayKey}
+              draggable={canDragEvent(event)}
+              onMovePointerDown={(e) => scheduleDrag.startMove(event, e, dayKey)}
+              onConsumeDragClick={scheduleDrag.consumeClickIfDragged}
+              onSelect={() => onSelectEvent(event.id)}
+              onContextMenu={(x, y) => onEventContextMenu(event, x, y)}
+            />
+          ))}
         </div>
-      ) : null}
-      <div ref={scrollRef} className="notch-scroll max-h-[70vh] min-h-0 flex-1 overflow-auto scroll-smooth">
-        <div className="grid grid-cols-[3.5rem_1fr]" style={{ minHeight: gridHeight }}>
+      </div>
+      <div
+        ref={scrollRef}
+        data-calendar-time-scroll=""
+        className="notch-scroll min-h-0 flex-1 basis-0 overflow-y-auto scroll-smooth"
+      >
+        <div className="grid grid-cols-[3.5rem_1fr]" style={{ minHeight: gridHeightPx }}>
           <div>
             {hours.map((h) => (
               <div
@@ -880,12 +1081,16 @@ function DayGrid({
                 className="border-b border-black/5 pr-2 text-right text-[10px] tabular-nums text-black/35 dark:border-white/5"
                 style={{ height: CALENDAR_HOUR_HEIGHT_PX }}
               >
-                {formatClock(`${dayKey}T${String(h).padStart(2, "0")}:00:00`, "24h")}
+                {formatClock(`${dayKey}T${String(h).padStart(2, "0")}:00:00`, clockFormat)}
               </div>
             ))}
           </div>
-          <div className="relative border-l border-black/8 dark:border-white/10">
-            <div className="relative" style={{ height: gridHeight }}>
+          <div
+            data-calendar-day={dayKey}
+            data-calendar-drop="time"
+            className="relative border-l border-black/8 dark:border-white/10"
+          >
+            <div className="relative" style={{ height: gridHeightPx }}>
               {hours.map((h) => (
                 <div
                   key={h}
@@ -895,21 +1100,31 @@ function DayGrid({
               ))}
               <CalendarTimeGridInteraction
                 dayKey={dayKey}
-                gridHeight={gridHeight}
+                gridHeightPx={gridHeightPx}
                 onCommit={onCommitTime}
+                disabled={scheduleDrag.isDragging}
               />
-              {layoutTimedBlocksColumns(events, dayKey).map((layout) => (
+              {layoutTimedBlocksColumns(
+                layoutEventsForDay(events, dayKey, scheduleDrag.preview),
+                dayKey,
+                gridHeightPx,
+              ).map((layout) => (
                 <TimedEventBlock
                   key={layout.event.id}
                   layout={layout}
                   clockFormat={clockFormat}
                   showTimeRange
                   selected={selectedEventId === layout.event.id}
+                  dayKey={dayKey}
+                  draggable={canDragEvent(layout.event)}
+                  onMovePointerDown={(e) => scheduleDrag.startMove(layout.event, e, dayKey)}
+                  onResizePointerDown={(e) => scheduleDrag.startResize(layout.event, e)}
+                  onConsumeDragClick={scheduleDrag.consumeClickIfDragged}
                   onSelect={() => onSelectEvent(layout.event.id)}
                   onContextMenu={(x, y) => onEventContextMenu(layout.event, x, y)}
                 />
               ))}
-              {isToday ? <CalendarNowLine /> : null}
+              {isToday ? <CalendarNowLine gridHeightPx={gridHeightPx} /> : null}
             </div>
           </div>
         </div>

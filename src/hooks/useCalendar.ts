@@ -16,11 +16,7 @@ export function useCalendar(active: boolean) {
   const [refreshing, setRefreshing] = useState(false)
 
   const refresh = useCallback(async (force = false) => {
-    if (!active) {
-      setSnapshot(empty)
-      setLoading(false)
-      return
-    }
+    if (!active && !force) return
     setRefreshing(true)
     try {
       const next = await fetchCalendarSnapshot({ force })
@@ -32,8 +28,9 @@ export function useCalendar(active: boolean) {
   }, [active])
 
   useEffect(() => {
-    void refresh()
     if (!active) return
+    setLoading(true)
+    void refresh()
     const id = window.setInterval(() => void refresh(), settings.calendar.pollIntervalMs)
     return () => window.clearInterval(id)
   }, [refresh, active, settings.calendar.pollIntervalMs])

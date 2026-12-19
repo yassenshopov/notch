@@ -216,6 +216,7 @@ contextBridge.exposeInMainWorld("notch", {
     disconnect: () => ipcRenderer.invoke("calendar:disconnect"),
     createEvent: (payload) => ipcRenderer.invoke("calendar:create-event", payload),
     deleteEvent: (payload) => ipcRenderer.invoke("calendar:delete-event", payload),
+    updateEvent: (payload) => ipcRenderer.invoke("calendar:update-event", payload),
     moveEvent: (payload) => ipcRenderer.invoke("calendar:move-event", payload),
     redirectUri: () => ipcRenderer.invoke("calendar:redirect-uri"),
     openUrl: (url) => ipcRenderer.invoke("calendar:open-url", url),

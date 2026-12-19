@@ -318,6 +318,9 @@ interface NotchBridge {
     deleteEvent: (
       payload: import("./lib/calendar").DeleteCalendarEventInput,
     ) => Promise<import("./lib/calendar").DeleteCalendarEventResult>
+    updateEvent: (
+      payload: import("./lib/calendar").UpdateCalendarEventInput,
+    ) => Promise<import("./lib/calendar").UpdateCalendarEventResult>
     moveEvent: (
       payload: import("./lib/calendar").MoveCalendarEventInput,
     ) => Promise<import("./lib/calendar").MoveCalendarEventResult>

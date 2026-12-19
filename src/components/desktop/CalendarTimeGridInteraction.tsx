@@ -1,4 +1,5 @@
 import { useRef, useState } from "react"
+import { cn } from "../../lib/utils"
 import {
   CALENDAR_DEFAULT_DURATION_MIN,
   CALENDAR_SNAP_MINUTES,
@@ -15,11 +16,13 @@ export type CalendarTimeDraft = {
 
 type Props = {
   dayKey: string
-  gridHeight: number
+  /** Pixel height of the time grid (used for minute ↔ Y mapping). */
+  gridHeightPx: number
   onCommit: (draft: CalendarTimeDraft) => void
+  disabled?: boolean
 }
 
-export function CalendarTimeGridInteraction({ dayKey, gridHeight, onCommit }: Props) {
+export function CalendarTimeGridInteraction({ dayKey, gridHeightPx, onCommit, disabled }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{
     pointerId: number
@@ -33,7 +36,7 @@ export function CalendarTimeGridInteraction({ dayKey, gridHeight, onCommit }: Pr
     const el = surfaceRef.current
     if (!el) return clampGridMinutes(0)
     const rect = el.getBoundingClientRect()
-    return minutesFromGridOffsetY(clientY - rect.top)
+    return minutesFromGridOffsetY(clientY - rect.top, rect.height)
   }
 
   const finishDrag = () => {
@@ -58,10 +61,13 @@ export function CalendarTimeGridInteraction({ dayKey, gridHeight, onCommit }: Pr
   return (
     <div
       ref={surfaceRef}
-      className="absolute inset-0 z-[5] cursor-crosshair touch-none select-none"
-      style={{ height: gridHeight }}
+      className={cn(
+        "absolute inset-0 z-[5] cursor-crosshair touch-none select-none",
+        disabled && "pointer-events-none",
+      )}
+      style={{ height: gridHeightPx > 0 ? gridHeightPx : "100%" }}
       onPointerDown={(e) => {
-        if (e.button !== 0) return
+        if (disabled || e.button !== 0) return
         const anchorMin = yToMinutes(e.clientY)
         dragRef.current = {
           pointerId: e.pointerId,
@@ -98,11 +104,17 @@ export function CalendarTimeGridInteraction({ dayKey, gridHeight, onCommit }: Pr
         dragRef.current = null
         setPreview(null)
       }}
+      onWheel={(e) => {
+        if (dragRef.current) return
+        const scrollEl = surfaceRef.current?.closest("[data-calendar-time-scroll]")
+        if (!(scrollEl instanceof HTMLElement)) return
+        scrollEl.scrollTop += e.deltaY
+      }}
     >
       {preview ? (
         <div
           className="pointer-events-none absolute inset-x-1 rounded-md border border-[#1a73e8]/70 bg-[#1a73e8]/15 dark:border-[#8ab4f8]/80 dark:bg-[#8ab4f8]/20"
-          style={timeSelectionStyle(preview.startMin, preview.endMin)}
+          style={timeSelectionStyle(preview.startMin, preview.endMin, gridHeightPx)}
           aria-hidden
         />
       ) : null}

@@ -64,10 +64,18 @@ export function googleCalendarEventRef(
 ): { calendarId: string; eventId: string } | null {
   if (isOptimisticCalendarEventId(event.id)) return null
   const calendarId = eventCalendarId(event)
+  if (!calendarId) return null
+  const prefix = `${calendarId}:`
+  if (event.id.startsWith(prefix)) {
+    const eventId = event.id.slice(prefix.length)
+    return eventId ? { calendarId, eventId } : null
+  }
   const i = event.id.indexOf(":")
-  const eventId = i >= 0 ? event.id.slice(i + 1) : event.id
-  if (!calendarId || !eventId) return null
-  return { calendarId, eventId }
+  if (i < 0) {
+    return event.id && event.id !== calendarId ? { calendarId, eventId: event.id } : null
+  }
+  const eventId = event.id.slice(i + 1)
+  return eventId ? { calendarId, eventId } : null
 }
 
 export function canDeleteCalendarEvent(
@@ -111,7 +119,6 @@ export function filterEventsByHiddenCalendars(
 export async function fetchCalendarSnapshot(options?: {
   force?: boolean
 }): Promise<CalendarSnapshot> {
-  void options
   try {
     if (window.notch?.calendar?.snapshot) {
       const snap = await window.notch.calendar.snapshot(options)
@@ -165,8 +172,26 @@ export function nextEvent(events: CalendarEvent[], now = Date.now()) {
   return upcomingEvents(events, 1, now)[0] ?? null
 }
 
+export function localDateKeyFromInstant(d: Date) {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, "0")
+  const day = String(d.getDate()).padStart(2, "0")
+  return `${y}-${m}-${day}`
+}
+
+/** Calendar sheet date for a timed or all-day event (local timezone, not UTC prefix). */
+export function eventLocalDayKey(event: Pick<CalendarEvent, "start" | "allDay">): string {
+  if (event.allDay) {
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(event.start.trim())
+    if (match) return match[1]
+  }
+  const d = new Date(event.start)
+  if (Number.isNaN(d.getTime())) return event.start.slice(0, 10)
+  return localDateKeyFromInstant(d)
+}
+
 export function eventsOnDay(events: CalendarEvent[], dayKey: string) {
-  return events.filter((e) => e.start.slice(0, 10) === dayKey)
+  return events.filter((e) => eventLocalDayKey(e) === dayKey)
 }
 
 function dayStartMs(dayKey: string) {
@@ -242,14 +267,21 @@ export function isOptimisticCalendarEventId(id: string) {
   return id.startsWith("optimistic:")
 }
 
+function calendarEventScheduleMatches(
+  a: Pick<CalendarEvent, "start" | "end" | "allDay" | "summary">,
+  b: Pick<CalendarEvent, "start" | "end" | "allDay" | "summary">,
+) {
+  if (a.allDay !== b.allDay || a.summary !== b.summary) return false
+  const aStart = new Date(a.start).getTime()
+  const bStart = new Date(b.start).getTime()
+  const aEnd = new Date(a.end).getTime()
+  const bEnd = new Date(b.end).getTime()
+  return aStart === bStart && aEnd === bEnd
+}
+
 export function calendarEventsEquivalent(a: CalendarEvent, b: CalendarEvent) {
-  if (a.id === b.id) return true
-  return (
-    eventCalendarId(a) === eventCalendarId(b) &&
-    a.start === b.start &&
-    a.end === b.end &&
-    a.summary === b.summary
-  )
+  if (a.id === b.id) return calendarEventScheduleMatches(a, b)
+  return eventCalendarId(a) === eventCalendarId(b) && calendarEventScheduleMatches(a, b)
 }
 
 export function mergeOptimisticCalendarEvents(
@@ -257,10 +289,23 @@ export function mergeOptimisticCalendarEvents(
   optimistic: readonly CalendarEvent[],
 ): CalendarEvent[] {
   if (optimistic.length === 0) return [...events]
-  const ids = new Set(events.map((e) => e.id))
-  const extra = optimistic.filter((e) => !ids.has(e.id))
-  if (extra.length === 0) return [...events]
-  return [...events, ...extra].sort(
+
+  const serverIds = new Set(events.map((e) => e.id))
+  const overrides = new Map<string, CalendarEvent>()
+  const extra: CalendarEvent[] = []
+
+  for (const opt of optimistic) {
+    if (serverIds.has(opt.id)) overrides.set(opt.id, opt)
+    else extra.push(opt)
+  }
+
+  if (overrides.size === 0 && extra.length === 0) return [...events]
+
+  const merged = events.map((e) => overrides.get(e.id) ?? e)
+  if (extra.length === 0) {
+    return merged.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
+  }
+  return [...merged, ...extra].sort(
     (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
   )
 }
@@ -287,6 +332,8 @@ export type CreateCalendarEventInput = {
   end: string
   timeZone?: string
   location?: string | null
+  /** Notch people to link after the Google event is created. */
+  personIds?: string[]
 }
 
 export type CreateCalendarEventResult =
@@ -300,7 +347,12 @@ export async function createGoogleCalendarEvent(
     if (!window.notch?.calendar?.createEvent) {
       return { ok: false, error: "unavailable" }
     }
-    const result = await window.notch.calendar.createEvent(input)
+    const { personIds: _personIds, ...rest } = input
+    const result = await window.notch.calendar.createEvent({
+      ...rest,
+      start: wallClockToGoogleDateTime(rest.start),
+      end: wallClockToGoogleDateTime(rest.end),
+    })
     if (result?.ok) return result
     return { ok: false, error: result?.error ?? "create_failed" }
   } catch {
@@ -327,6 +379,51 @@ export async function deleteGoogleCalendarEvent(
     return { ok: false, error: result?.error ?? "delete_failed" }
   } catch {
     return { ok: false, error: "delete_failed" }
+  }
+}
+
+/** RFC3339 dateTime with local offset (for Google Calendar dateTime fields). */
+export function wallClockToGoogleDateTime(localDateTime: string): string {
+  if (/[+-]\d{2}:\d{2}$/.test(localDateTime) || localDateTime.endsWith("Z")) {
+    return localDateTime
+  }
+  const d = new Date(localDateTime)
+  if (Number.isNaN(d.getTime())) return localDateTime
+  const pad = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, "0")
+  const offMin = -d.getTimezoneOffset()
+  const sign = offMin >= 0 ? "+" : "-"
+  const oh = pad(Math.floor(Math.abs(offMin) / 60))
+  const om = pad(Math.abs(offMin) % 60)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${oh}:${om}`
+}
+
+export type UpdateCalendarEventInput = {
+  calendarId: string
+  eventId: string
+  start: string
+  end: string
+  allDay: boolean
+  /** Event shape before the patch (needed when toggling all-day vs timed). */
+  priorAllDay?: boolean
+  timeZone?: string
+}
+
+export type UpdateCalendarEventResult =
+  | { ok: true; event: CalendarEvent }
+  | { ok: false; error: string }
+
+export async function updateGoogleCalendarEvent(
+  input: UpdateCalendarEventInput,
+): Promise<UpdateCalendarEventResult> {
+  try {
+    if (!window.notch?.calendar?.updateEvent) {
+      return { ok: false, error: "unavailable" }
+    }
+    const result = await window.notch.calendar.updateEvent(input)
+    if (result?.ok) return result
+    return { ok: false, error: result?.error ?? "update_failed" }
+  } catch {
+    return { ok: false, error: "update_failed" }
   }
 }
 
@@ -400,7 +497,8 @@ export function formatEventSchedule(event: CalendarEvent, clockFormat: ClockForm
 
   const start = new Date(event.start)
   const end = new Date(event.end)
-  const sameDay = event.start.slice(0, 10) === event.end.slice(0, 10)
+  const sameDay =
+    eventLocalDayKey(event) === eventLocalDayKey({ start: event.end, allDay: false })
   const dateFmt: Intl.DateTimeFormatOptions = {
     weekday: "long",
     month: "long",

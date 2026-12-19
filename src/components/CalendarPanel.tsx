@@ -31,6 +31,10 @@ import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
 import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
 import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
 import { CalendarColorProvider, useCalendarColorContext } from "../context/CalendarColorContext"
+import {
+  shouldShowIntegrationBootSkeleton,
+  shouldShowIntegrationSetup,
+} from "../lib/integration-panel-state"
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
 
@@ -38,7 +42,7 @@ type Props = {
   snapshot: CalendarSnapshot
   loading?: boolean
   refreshing?: boolean
-  onRefresh?: () => void
+  onRefresh?: (force?: boolean) => void
   connecting?: boolean
   onConnect?: () => void
   onDisconnect?: () => void
@@ -62,7 +66,11 @@ function CalendarPanelBody({
   onDisconnect,
 }: Props) {
   const settings = useSettings()
-  const { overrides: calendarColorOverrides, calendarColorsById } = useCalendarColorContext()
+  const {
+    overrides: calendarColorOverrides,
+    calendarColorsById,
+    resolvedCalendarColorsById,
+  } = useCalendarColorContext()
   const desktop = usePanelLayout() === "desktop"
   const clockFormat = settings.clock.format
   const hiddenIds = settings.calendar.hiddenCalendarIds
@@ -113,8 +121,20 @@ function CalendarPanelBody({
 
   const month = useMemo(
     () =>
-      buildCalendarMonth(visibleEvents, viewMonth, calendarColorOverrides, calendarColorsById),
-    [visibleEvents, viewMonth, calendarColorOverrides, calendarColorsById],
+      buildCalendarMonth(
+        visibleEvents,
+        viewMonth,
+        calendarColorOverrides,
+        calendarColorsById,
+        resolvedCalendarColorsById,
+      ),
+    [
+      visibleEvents,
+      viewMonth,
+      calendarColorOverrides,
+      calendarColorsById,
+      resolvedCalendarColorsById,
+    ],
   )
 
   const next = useMemo(() => upcomingEvents(visibleEvents, 3), [visibleEvents])
@@ -134,18 +154,20 @@ function CalendarPanelBody({
     })
   }
 
-  if (desktop && loading && snapshot.configured) {
+  const hasCalendarDisplayData = snapshot.configured || snapshot.connected
+
+  if (shouldShowIntegrationBootSkeleton(desktop, loading, hasCalendarDisplayData)) {
     return (
       <CalendarPanelDesktopSkeleton
         refreshing={refreshing}
-        onRefresh={onRefresh ? () => onRefresh() : undefined}
+        onRefresh={onRefresh ? () => onRefresh(true) : undefined}
       />
     )
   }
 
   const mobileCalendar = isMobileNotch() && !hasElectronBridge()
 
-  if (!snapshot.configured) {
+  if (shouldShowIntegrationSetup(snapshot.configured, loading)) {
     return (
       <div
         className="notch-scroll flex h-full flex-col items-center justify-center px-4 text-center"
@@ -205,13 +227,15 @@ function CalendarPanelBody({
 
   if (desktop) {
     return (
-      <CalendarDesktopView
-        snapshot={snapshot}
-        clockFormat={clockFormat}
-        refreshing={refreshing}
-        onRefresh={onRefresh}
-        onDisconnect={onDisconnect}
-      />
+      <div className="flex h-full min-h-0 flex-1 flex-col">
+        <CalendarDesktopView
+          snapshot={snapshot}
+          clockFormat={clockFormat}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          onDisconnect={onDisconnect}
+        />
+      </div>
     )
   }
 
@@ -248,7 +272,7 @@ function CalendarPanelBody({
       </div>
       <div className="grid grid-cols-7 gap-0.5">
         {month.cells.map((cell, i) => {
-          if (!cell.inMonth || !cell.date) {
+          if (!cell.date) {
             return <span key={`pad-${i}`} className="aspect-square min-h-7" />
           }
           const active = cell.date === selected
@@ -257,7 +281,7 @@ function CalendarPanelBody({
             <button
               key={cell.date}
               type="button"
-              onClick={() => setSelected(cell.date!)}
+              onClick={() => setSelected(cell.date)}
               className={cn(
                 "flex aspect-square min-h-7 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold tabular-nums transition-colors",
                 active
@@ -265,7 +289,8 @@ function CalendarPanelBody({
                   : cell.isToday
                     ? "bg-black/6 ring-1 ring-black/15 dark:bg-white/10 dark:ring-white/20"
                     : "hover:bg-black/5 dark:hover:bg-white/8",
-                !active && !cell.isToday && "text-black/70 dark:text-white/80",
+                !cell.inMonth && !active && "text-black/35 dark:text-white/40",
+                cell.inMonth && !active && !cell.isToday && "text-black/70 dark:text-white/80",
               )}
               style={
                 active && primaryColor
@@ -309,7 +334,7 @@ function CalendarPanelBody({
           {onRefresh ? (
             <button
               type="button"
-              onClick={() => onRefresh()}
+              onClick={() => onRefresh(true)}
               className="rounded-full px-2.5 py-1 text-[11px] font-medium text-black/45 hover:bg-black/5 dark:text-white/45 dark:hover:bg-white/10"
             >
               {refreshing ? "…" : "Refresh"}

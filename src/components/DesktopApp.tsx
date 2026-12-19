@@ -98,9 +98,21 @@ export function DesktopApp({ initialPanel }: Props) {
         />
         <main
           ref={mainRef}
-          className="desktop-scroll min-h-0 min-w-0 flex-1 basis-0 overflow-x-hidden overflow-y-auto px-6 py-6 sm:px-8 sm:py-8"
+          className={cn(
+            "min-h-0 min-w-0 flex-1 basis-0 overflow-x-hidden",
+            activePanel === "calendar"
+              ? "flex h-full max-h-full flex-col overflow-hidden px-4 py-4 sm:px-5 sm:py-5"
+              : "desktop-scroll overflow-y-auto px-6 py-6 sm:px-8 sm:py-8",
+          )}
         >
-          <div className="mx-auto w-full max-w-7xl">
+          <div
+            className={cn(
+              "mx-auto w-full",
+              activePanel === "calendar"
+                ? "flex h-full min-h-0 flex-1 flex-col max-w-none"
+                : "max-w-7xl",
+            )}
+          >
             <NotchActivePanel
               {...panelProps}
               layout="desktop"

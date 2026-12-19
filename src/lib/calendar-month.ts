@@ -1,4 +1,5 @@
 import type { CalendarEvent } from "./calendar"
+import { eventLocalDayKey } from "./calendar"
 import { eventDisplayColor } from "./calendar-colors"
 
 export type CalendarMonthCell = {
@@ -30,7 +31,7 @@ function localDateKeyFromDate(d: Date) {
 function eventsByDay(events: CalendarEvent[]) {
   const map = new Map<string, CalendarEvent[]>()
   for (const e of events) {
-    const key = e.start.slice(0, 10)
+    const key = eventLocalDayKey(e)
     const list = map.get(key) ?? []
     list.push(e)
     map.set(key, list)
@@ -43,6 +44,7 @@ export function buildCalendarMonth(
   viewMonth: Date,
   calendarColorOverrides?: Record<string, string>,
   calendarColorsById?: Record<string, string>,
+  resolvedCalendarColorsById?: Record<string, string>,
 ): CalendarMonth {
   const year = viewMonth.getFullYear()
   const month = viewMonth.getMonth()
@@ -55,44 +57,43 @@ export function buildCalendarMonth(
   const startPad = (first.getDay() + 6) % 7
   const cells: CalendarMonthCell[] = []
 
-  for (let i = 0; i < startPad; i++) {
-    cells.push({
-      inMonth: false,
-      date: null,
-      day: null,
-      isToday: false,
-      eventCount: 0,
-      eventColors: [],
-    })
-  }
-
-  for (let day = 1; day <= last.getDate(); day++) {
-    const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+  const pushCell = (d: Date, inMonth: boolean) => {
+    const key = localDateKeyFromDate(d)
     const dayEvents = byDay.get(key) ?? []
     const eventColors = [
       ...new Set(
-        dayEvents.map((e) => eventDisplayColor(e, calendarColorOverrides, calendarColorsById)),
+        dayEvents.map((e) =>
+          eventDisplayColor(
+            e,
+            calendarColorOverrides,
+            calendarColorsById,
+            resolvedCalendarColorsById,
+          ),
+        ),
       ),
     ].slice(0, 4)
     cells.push({
-      inMonth: true,
+      inMonth,
       date: key,
-      day,
+      day: d.getDate(),
       isToday: key === todayKey,
       eventCount: dayEvents.length,
       eventColors,
     })
   }
 
-  while (cells.length % 7 !== 0) {
-    cells.push({
-      inMonth: false,
-      date: null,
-      day: null,
-      isToday: false,
-      eventCount: 0,
-      eventColors: [],
-    })
+  for (let i = 0; i < startPad; i++) {
+    pushCell(new Date(year, month, i - startPad + 1, 12), false)
+  }
+
+  for (let day = 1; day <= last.getDate(); day++) {
+    pushCell(new Date(year, month, day, 12), true)
+  }
+
+  let trailing = 1
+  while (cells.length < 42) {
+    pushCell(new Date(year, month + 1, trailing, 12), false)
+    trailing += 1
   }
 
   return { monthLabel, cells }
