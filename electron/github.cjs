@@ -1331,6 +1331,12 @@ const REPO_COMMIT_FIELDS = `
           contributions { totalCount }
         }`
 
+const REPO_COMMIT_STACK_FIELDS = `
+        commitContributionsByRepository(maxRepositories: 100) {
+          repository { nameWithOwner url }
+          contributions { totalCount }
+        }`
+
 async function fetchRepoTotalsForRange(from, to) {
   const fullQuery = `query ($from: DateTime!, $to: DateTime!) {
       viewer {
@@ -1607,8 +1613,40 @@ async function loadRepoChartsForYear(year, force) {
   })
 }
 
-const WEEKLY_STACK_TOP = 7
-const WEEKLY_STACK_VERSION = 5
+const WEEKLY_STACK_VERSION = 7
+
+function weeklyRepoStackPayloadUsable(payload) {
+  if (!payload?.weeks?.length) return false
+  if (payload.stackVersion !== WEEKLY_STACK_VERSION) return false
+  return !payload.weeks.some((w) =>
+    (w.repos ?? []).some((r) => r.repo === "__other__" && r.count > 0),
+  )
+}
+
+function weeklyRepoStackSnapshotBody(payload) {
+  return {
+    stackVersion: payload.stackVersion ?? WEEKLY_STACK_VERSION,
+    topRepos: payload.topRepos ?? [],
+    repoUrls: payload.repoUrls ?? {},
+    weeks: payload.weeks ?? [],
+    days: payload.days ?? [],
+  }
+}
+
+function wrapCachedGitHubSnapshot(payload, syncedAt) {
+  const age =
+    typeof syncedAt === "number" && Number.isFinite(syncedAt)
+      ? Date.now() - syncedAt
+      : Number.POSITIVE_INFINITY
+  return {
+    ...payload,
+    configured: true,
+    connected: true,
+    fromCache: true,
+    cachedAt: syncedAt ?? null,
+    stale: age >= INSIGHTS_STALE_MS,
+  }
+}
 const WEEKLY_STACK_CONCURRENCY = 5
 const DAILY_STACK_DAYS = 45
 
@@ -1708,33 +1746,30 @@ function calendarYearTailDayRangesLocal(year, dayCount = DAILY_STACK_DAYS) {
   return ranges
 }
 
-/** Legend + bars use top N repos; everything else rolls into __other__ so stacks always sum to total. */
+/** Normalize bucket rows to the global repo order (all repos with activity in the window). */
 function packRepoStackBuckets(rawRows, topRepos, repoUrls) {
   const topSet = new Set(topRepos)
   return rawRows.map((row) => {
-    const byTop = new Map()
-    let other = 0
+    const counts = new Map()
     for (const item of row.repos ?? []) {
-      if (topSet.has(item.repo)) {
-        byTop.set(item.repo, (byTop.get(item.repo) ?? 0) + item.count)
-      } else {
-        other += item.count
-      }
+      if (item.repo === "__other__" || item.count <= 0) continue
+      counts.set(item.repo, (counts.get(item.repo) ?? 0) + item.count)
     }
-    const repos = topRepos
+    const ordered = [...topRepos]
+    for (const repo of counts.keys()) {
+      if (!topSet.has(repo)) ordered.push(repo)
+    }
+    const repos = ordered
       .map((repo) => ({
         repo,
         url: repoUrls[repo] ?? `https://github.com/${repo}`,
-        count: byTop.get(repo) ?? 0,
+        count: counts.get(repo) ?? 0,
       }))
       .filter((r) => r.count > 0)
-    if (other > 0) {
-      repos.push({ repo: "__other__", url: "", count: other })
-    }
     const stackTotal = repos.reduce((sum, r) => sum + r.count, 0)
     return {
       weekStart: row.weekStart,
-      total: stackTotal,
+      total: stackTotal > 0 ? stackTotal : row.total,
       repos,
     }
   })
@@ -1760,7 +1795,7 @@ async function fetchRepoCommitsForRange(from, to) {
       viewer {
         contributionsCollection(from: $from, to: $to) {
           contributionCalendar { totalContributions }
-          ${REPO_COMMIT_FIELDS}
+          ${REPO_COMMIT_STACK_FIELDS}
         }
       }
     }`,
@@ -1798,8 +1833,8 @@ function finalizeRepoStackPayload(rawWeeks, rawDays = []) {
     }
   }
 
-  const rankedRepos = [...totalsByRepo.entries()].sort((a, b) => b[1] - a[1])
-  const topRepos = rankedRepos.slice(0, WEEKLY_STACK_TOP).map(([repo]) => repo)
+  const rankedRepos = [...totalsByRepo.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const topRepos = rankedRepos.map(([repo]) => repo)
 
   return {
     stackVersion: WEEKLY_STACK_VERSION,
@@ -1811,7 +1846,7 @@ function finalizeRepoStackPayload(rawWeeks, rawDays = []) {
 }
 
 async function loadWeeklyRepoStack(force) {
-  const cacheKey = "github:insights:weekly-stack:v5"
+  const cacheKey = "github:insights:weekly-stack:v7"
   if (force) cache.invalidate(cacheKey)
   return cache.get(cacheKey, {
     ttlMs: INSIGHTS_TTL_MS,
@@ -1826,7 +1861,7 @@ async function loadWeeklyRepoStack(force) {
 }
 
 async function loadWeeklyRepoStackForYear(year, force) {
-  const cacheKey = `github:insights:weekly-stack-year:v5:${year}`
+  const cacheKey = `github:insights:weekly-stack-year:v7:${year}`
   if (force) cache.invalidate(cacheKey)
   return cache.get(cacheKey, {
     ttlMs: INSIGHTS_TTL_MS,
@@ -1843,7 +1878,7 @@ async function loadWeeklyRepoStackForYear(year, force) {
 }
 
 async function loadWeeklyRepoStackAllTime(force) {
-  const cacheKey = "github:insights:weekly-stack-all:v5"
+  const cacheKey = "github:insights:weekly-stack-all:v7"
   if (force) cache.invalidate(cacheKey)
   return cache.get(cacheKey, {
     ttlMs: INSIGHTS_TTL_MS,
@@ -1893,14 +1928,8 @@ async function weeklyRepoStack(options = {}) {
   if (!force) {
     const login = await githubStore.readLatestLogin().catch(() => null)
     const row = login ? await githubStore.readSnapshotWithMeta(login, snapshotKey) : null
-    if (
-      row?.payload?.weeks?.length &&
-      row.payload.stackVersion === WEEKLY_STACK_VERSION
-    ) {
-      const age = row.syncedAt ? Date.now() - row.syncedAt : Number.POSITIVE_INFINITY
-      if (age < INSIGHTS_STALE_MS) {
-        return { ...row.payload, configured: true, connected: true, fromCache: true, cachedAt: row.syncedAt }
-      }
+    if (row?.payload && weeklyRepoStackPayloadUsable(row.payload)) {
+      return wrapCachedGitHubSnapshot(row.payload, row.syncedAt)
     }
   }
 
@@ -1922,16 +1951,18 @@ async function weeklyRepoStack(options = {}) {
       .then((u) => u?.login)
       .catch(() => githubStore.readLatestLogin())
     if (login) {
-      await githubStore.writeSnapshot(login, snapshotKey, result).catch(() => {})
+      await githubStore
+        .writeSnapshot(login, snapshotKey, weeklyRepoStackSnapshotBody(payload))
+        .catch(() => {})
     }
     return result
   } catch (err) {
     const login = await githubStore.readLatestLogin().catch(() => null)
-    const cached = login
-      ? await githubStore.readSnapshot(login, snapshotKey).catch(() => null)
+    const cachedRow = login
+      ? await githubStore.readSnapshotWithMeta(login, snapshotKey).catch(() => null)
       : null
-    if (cached?.weeks) {
-      return { ...cached, fromCache: true }
+    if (cachedRow?.payload && weeklyRepoStackPayloadUsable(cachedRow.payload)) {
+      return wrapCachedGitHubSnapshot(cachedRow.payload, cachedRow.syncedAt)
     }
     return {
       configured: true,
@@ -2031,17 +2062,8 @@ async function activityInsights(options = {}) {
     const row = login
       ? await githubStore.readSnapshotWithMeta(login, `activity_insights:${year}`)
       : null
-    if (row?.payload?.years) {
-      const age = row.syncedAt ? Date.now() - row.syncedAt : Number.POSITIVE_INFINITY
-      if (age < INSIGHTS_STALE_MS) {
-        return {
-          ...row.payload,
-          configured: true,
-          connected: true,
-          fromCache: true,
-          cachedAt: row.syncedAt,
-        }
-      }
+    if (row?.payload?.years?.length) {
+      return wrapCachedGitHubSnapshot(row.payload, row.syncedAt)
     }
   }
 
@@ -2063,13 +2085,11 @@ async function activityInsights(options = {}) {
     return result
   } catch (err) {
     const login = await githubStore.readLatestLogin().catch(() => null)
-    const cached = login
-      ? await githubStore
-          .readSnapshot(login, `activity_insights:${year}`)
-          .catch(() => null)
+    const cachedRow = login
+      ? await githubStore.readSnapshotWithMeta(login, `activity_insights:${year}`).catch(() => null)
       : null
-    if (cached?.years) {
-      return { ...cached, fromCache: true }
+    if (cachedRow?.payload?.years?.length) {
+      return wrapCachedGitHubSnapshot(cachedRow.payload, cachedRow.syncedAt)
     }
     return {
       configured: true,

@@ -3,7 +3,6 @@ import type { GitHubHeroPeriod } from "./github-hero-period"
 import type { RepoStackGranularity } from "./github-repo-stack-granularity"
 
 const OTHER_REPO = "__other__"
-const TOP_REPO_COUNT = 7
 const ROLLING_WEEK_LIMIT = 53
 
 function sortBucketsChronologically(buckets: GitHubRepoWeekBucket[]) {
@@ -51,45 +50,6 @@ function filterBucketsForHeroPeriod(
   return sorted.filter((b) => bucketInCalendarYear(b.weekStart, currentYear))
 }
 
-function packRepoStackBuckets(
-  rawRows: GitHubRepoWeekBucket[],
-  topRepos: string[],
-  repoUrls: Record<string, string>,
-): GitHubRepoWeekBucket[] {
-  const topSet = new Set(topRepos)
-  return rawRows.map((row) => {
-    const byTop = new Map<string, number>()
-    let other = 0
-    for (const item of row.repos ?? []) {
-      if (item.repo === OTHER_REPO) {
-        other += item.count
-        continue
-      }
-      if (topSet.has(item.repo)) {
-        byTop.set(item.repo, (byTop.get(item.repo) ?? 0) + item.count)
-      } else {
-        other += item.count
-      }
-    }
-    const repos = topRepos
-      .map((repo) => ({
-        repo,
-        url: repoUrls[repo] ?? `https://github.com/${repo}`,
-        count: byTop.get(repo) ?? 0,
-      }))
-      .filter((r) => r.count > 0)
-    if (other > 0) {
-      repos.push({ repo: OTHER_REPO, url: "", count: other })
-    }
-    const stackTotal = repos.reduce((sum, r) => sum + r.count, 0)
-    return {
-      weekStart: row.weekStart,
-      total: stackTotal,
-      repos,
-    }
-  })
-}
-
 function rankTopRepos(
   buckets: GitHubRepoWeekBucket[],
   repoUrls: Record<string, string>,
@@ -104,7 +64,6 @@ function rankTopRepos(
   }
   return [...totals.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, TOP_REPO_COUNT)
     .map(([repo]) => repo)
 }
 
@@ -128,16 +87,17 @@ export function filterRepoWeeklyStackForHeroPeriod(
   })
 
   const repoUrls = { ...stack.repoUrls }
-  const topRepos = rankTopRepos(filteredWeeks, repoUrls)
-  const weeks = packRepoStackBuckets(filteredWeeks, topRepos, repoUrls)
-  const days = packRepoStackBuckets(sortBucketsChronologically(filteredDays), topRepos, repoUrls)
+  const topRepos = rankTopRepos(
+    [...filteredWeeks, ...sortBucketsChronologically(filteredDays)],
+    repoUrls,
+  )
 
   return {
     ...stack,
     topRepos,
     repoUrls,
-    weeks,
-    days,
+    weeks: filteredWeeks,
+    days: sortBucketsChronologically(filteredDays),
   }
 }
 

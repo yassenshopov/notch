@@ -29,6 +29,19 @@ describe("filterRepoWeeklyStackForHeroPeriod", () => {
     expect(out.weeks).toHaveLength(3)
   })
 
+  it("keeps every repo when filtering a period (no top-N repack)", () => {
+    const repos = Array.from({ length: 9 }, (_, i) => `a/r${i + 1}`)
+    const weeks = repos.map((repo, i) => bucket(`2024-0${i + 1}-02`, repo, 1))
+    const manyRepos = {
+      ...base,
+      topRepos: repos,
+      weeks,
+    }
+    const out = filterRepoWeeklyStackForHeroPeriod(manyRepos, 2024, 2025)
+    expect(out.topRepos).toHaveLength(9)
+    expect(out.weeks).toHaveLength(9)
+  })
+
   it("filters to a calendar year", () => {
     const out = filterRepoWeeklyStackForHeroPeriod(base, 2024, 2025)
     expect(out.weeks).toHaveLength(1)

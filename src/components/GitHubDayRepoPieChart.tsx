@@ -116,28 +116,17 @@ export function GitHubDayRepoPieChart({ total, repos, className, size = 64 }: Pr
 
   const { wedges, legend } = useMemo(() => {
     const positive = repos.filter((r) => r.count > 0)
-    const topRepos = positive.filter((r) => r.repo !== "__other__")
-    const otherRow = positive.find((r) => r.repo === "__other__")
-    const top = topRepos.slice(0, 4)
-    const foldedRepoOther =
-      (otherRow?.count ?? 0) +
-      topRepos.slice(4).reduce((sum, row) => sum + row.count, 0)
+    const commitRepos = positive
+      .filter((r) => r.repo !== "__other__" && r.repo !== "__activity__")
+      .sort((a, b) => b.count - a.count || a.repo.localeCompare(b.repo))
     const commitTotal = sumGitHubRepoCounts(positive)
     const nonCommit = total > commitTotal && commitTotal > 0 ? total - commitTotal : 0
-    const slices: Slice[] = top.map((row, i) => ({
+    const slices: Slice[] = commitRepos.map((row, i) => ({
       repo: row.repo,
       label: shortRepoName(row.repo),
       count: row.count,
       color: resolveRepoColor(row.repo, i, repoColors),
     }))
-    if (foldedRepoOther > 0) {
-      slices.push({
-        repo: "__other__",
-        label: "Other repos",
-        count: foldedRepoOther,
-        color: GITHUB_REPO_OTHER_COLOR,
-      })
-    }
     if (nonCommit > 0) {
       slices.push({
         repo: "__activity__",
