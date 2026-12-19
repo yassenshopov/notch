@@ -29,13 +29,23 @@ export function parsePanelId(raw: string | null | undefined): NotchPanel | null 
   return PANEL_IDS.has(id) ? id : null
 }
 
-export function desktopHashForPanel(panel: NotchPanel) {
-  return `#/desktop/${encodeURIComponent(panel)}`
+export function desktopHashForPanel(panel: NotchPanel, detail?: string) {
+  const base = `#/desktop/${encodeURIComponent(panel)}`
+  if (panel === "people" && detail?.trim()) {
+    return `${base}/${encodeURIComponent(detail.trim())}`
+  }
+  return base
 }
 
-export function readDesktopRouteFromLocation(): { isDesktop: boolean; panel: NotchPanel } {
+export function readDesktopRouteFromLocation(): {
+  isDesktop: boolean
+  panel: NotchPanel
+  personId?: string
+} {
   const hash = window.location.hash.replace(/^#/, "")
-  const match = hash.match(/^\/desktop\/([^/?]+)/)
+  const match = hash.match(/^\/desktop\/([^/?]+)(?:\/([^/?]+))?/)
   const panel = parsePanelId(match?.[1]) ?? "overview"
-  return { isDesktop: Boolean(match), panel }
+  const personId =
+    panel === "people" && match?.[2] ? decodeURIComponent(match[2]).trim() || undefined : undefined
+  return { isDesktop: Boolean(match), panel, personId }
 }

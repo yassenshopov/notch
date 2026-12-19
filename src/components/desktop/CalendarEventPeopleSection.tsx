@@ -4,6 +4,7 @@ import type { CalendarEvent } from "../../lib/calendar"
 import { extractNamesFromTitle } from "../../lib/calendar-event-people"
 import { usePeopleOptional } from "../../context/PeopleContext"
 import { CalendarGuestAvatar } from "./CalendarGuestAvatar"
+import { PersonPageLink } from "../people/PersonPageLink"
 import { cn } from "../../lib/utils"
 
 type Props = {
@@ -176,7 +177,11 @@ export function CalendarEventPeopleSection({ event }: Props) {
               key={person.id}
               className="flex items-center justify-between gap-2 text-[13px] text-black/75 dark:text-white/80"
             >
-              <span className="flex min-w-0 items-center gap-2">
+              <PersonPageLink
+                personId={person.id}
+                ariaLabel={`Open ${person.name}`}
+                className="min-w-0 flex-1 gap-2 py-0.5"
+              >
                 <CalendarGuestAvatar
                   email={`notch-person:${person.id}`}
                   name={person.name}
@@ -184,7 +189,7 @@ export function CalendarEventPeopleSection({ event }: Props) {
                   className="size-7 text-[10px]"
                 />
                 <span className="truncate font-medium">{person.name}</span>
-              </span>
+              </PersonPageLink>
               <button
                 type="button"
                 disabled={busy}
@@ -207,7 +212,7 @@ export function CalendarEventPeopleSection({ event }: Props) {
               className={cn(
                 "flex-1 rounded-md py-1 text-[11px] font-semibold",
                 mode === "link"
-                  ? "bg-white shadow-sm dark:bg-white/15"
+                  ? "bg-white dark:bg-white/15"
                   : "text-black/50 dark:text-white/50",
               )}
               onClick={() => setMode("link")}
@@ -219,7 +224,7 @@ export function CalendarEventPeopleSection({ event }: Props) {
               className={cn(
                 "flex-1 rounded-md py-1 text-[11px] font-semibold",
                 mode === "create"
-                  ? "bg-white shadow-sm dark:bg-white/15"
+                  ? "bg-white dark:bg-white/15"
                   : "text-black/50 dark:text-white/50",
               )}
               onClick={() => {

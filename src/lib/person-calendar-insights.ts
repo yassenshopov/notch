@@ -284,3 +284,28 @@ export function guestEventsForEmail(
 export function displayEmailForPerson(person: NotchPerson) {
   return person.email?.trim() || personEmailKey(person)
 }
+
+export function calendarYearFromEventStart(event: CalendarEvent): number | null {
+  const y = new Date(event.start).getFullYear()
+  return Number.isNaN(y) ? null : y
+}
+
+export function eventsInCalendarYear(
+  events: readonly CalendarEvent[],
+  year: number,
+): CalendarEvent[] {
+  return events.filter((e) => calendarYearFromEventStart(e) === year)
+}
+
+/** Newest first; always includes `currentYear` even with no events yet. */
+export function listPeopleOverviewYearOptions(
+  events: readonly CalendarEvent[],
+  currentYear: number,
+): number[] {
+  const years = new Set<number>([currentYear])
+  for (const event of events) {
+    const y = calendarYearFromEventStart(event)
+    if (y != null) years.add(y)
+  }
+  return [...years].sort((a, b) => b - a)
+}

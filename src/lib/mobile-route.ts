@@ -1,15 +1,25 @@
 import type { NotchPanel } from "./panel-routing"
 import { parsePanelId } from "./desktop-route"
 
-export function mobileHashForPanel(panel: NotchPanel) {
-  return `#/mobile/${encodeURIComponent(panel)}`
+export function mobileHashForPanel(panel: NotchPanel, detail?: string) {
+  const base = `#/mobile/${encodeURIComponent(panel)}`
+  if (panel === "people" && detail?.trim()) {
+    return `${base}/${encodeURIComponent(detail.trim())}`
+  }
+  return base
 }
 
-export function readMobileRouteFromLocation(): { isMobile: boolean; panel: NotchPanel } {
+export function readMobileRouteFromLocation(): {
+  isMobile: boolean
+  panel: NotchPanel
+  personId?: string
+} {
   const hash = window.location.hash.replace(/^#/, "")
-  const match = hash.match(/^\/mobile\/([^/?]+)/)
+  const match = hash.match(/^\/mobile\/([^/?]+)(?:\/([^/?]+))?/)
   const panel = parsePanelId(match?.[1]) ?? "overview"
-  return { isMobile: Boolean(match), panel }
+  const personId =
+    panel === "people" && match?.[2] ? decodeURIComponent(match[2]).trim() || undefined : undefined
+  return { isMobile: Boolean(match), panel, personId }
 }
 
 export function isMobileShellRoute(): boolean {

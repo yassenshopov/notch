@@ -41,11 +41,27 @@ type PeopleRow = {
   updated_at: string
 }
 
+type PeopleRowLegacy = Pick<
+  PeopleRow,
+  "id" | "name" | "nicknames" | "email" | "image_url" | "created_at" | "updated_at"
+>
+
 type LinkRow = {
   id: string
   event_id: string
   calendar_id: string | null
   person_id: string
+}
+
+function mapLegacyPerson(row: PeopleRowLegacy): NotchPerson {
+  return mapPerson({
+    ...row,
+    company: null,
+    role: null,
+    relationship: null,
+    notes: null,
+    birthday: null,
+  })
 }
 
 function mapPerson(row: PeopleRow): NotchPerson {
@@ -86,11 +102,17 @@ export async function listNotchPeople(
     .order("name", { ascending: true })
 
   if (error && missingPeopleColumnError(error.message)) {
-    ;({ data, error } = await client
+    const legacy = await client
       .from("notch_people")
       .select(PERSON_SELECT_LEGACY)
       .eq("clerk_user_id", clerkUserId)
-      .order("name", { ascending: true }))
+      .order("name", { ascending: true })
+    if (legacy.error) {
+      return { people: [], error: formatSupabaseClerkError(legacy.error.message) }
+    }
+    return {
+      people: ((legacy.data ?? []) as PeopleRowLegacy[]).map(mapLegacyPerson),
+    }
   }
 
   if (error) {
@@ -345,4 +367,11 @@ export function personEmailKey(person: NotchPerson): string {
   const email = person.email?.trim().toLowerCase()
   if (email) return email
   return `notch-person:${person.id}`
+}
+
+export function parseNotchPersonIdFromEmail(email: string): string | null {
+  const trimmed = email.trim()
+  if (!trimmed.startsWith("notch-person:")) return null
+  const id = trimmed.slice("notch-person:".length).trim()
+  return id || null
 }

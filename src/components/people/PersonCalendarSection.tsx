@@ -1,10 +1,10 @@
 import { Calendar, Clock, Link2, TrendingUp, Users } from "lucide-react"
 import { useMemo, useState } from "react"
+import type { ClockFormat } from "../../config/settings"
 import { useSettings } from "../../config/settings-store"
 import type { CalendarEvent } from "../../lib/calendar"
 import { formatEventSchedule } from "../../lib/calendar"
 import {
-  birthdayCountdown,
   buildPersonCalendarInsights,
   formatMinutesTogether,
   personLinksMap,
@@ -43,7 +43,7 @@ function EventRow({
 }: {
   event: CalendarEvent
   badges: PersonEventAssociation[]
-  clockFormat: "12" | "24"
+  clockFormat: ClockFormat
 }) {
   return (
     <li className="flex min-w-0 items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-black/4 dark:hover:bg-white/5">
@@ -99,7 +99,6 @@ export function PersonCalendarSection({
     [events, linkedEventIdsForPerson, linksByPersonId, people, person],
   )
 
-  const birthday = birthdayCountdown(person.birthday)
   const maxWeekday = Math.max(1, ...insights.meetingsByWeekday)
   const maxMonth = Math.max(1, ...insights.meetingsByMonth.map((m) => m.count))
 
@@ -153,15 +152,6 @@ export function PersonCalendarSection({
           hint={`${insights.suggestedLinkEvents.length} suggestible`}
         />
       </div>
-
-      {birthday.label ? (
-        <div className="flex items-center gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-[12px] text-amber-950 dark:text-amber-100">
-          <span className="font-semibold">Birthday</span>
-          <span>
-            {person.birthday?.slice(5).replace("-", "/")} · {birthday.label}
-          </span>
-        </div>
-      ) : null}
 
       {insights.coAppearances.length > 0 ? (
         <div>

@@ -21,7 +21,8 @@ export function CalendarGuestAvatar({ email, name, imageUrl, className }: Props)
   return (
     <span
       className={cn(
-        "inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-black/[0.06] text-[11px] font-semibold uppercase leading-none tracking-tight text-black/55 dark:bg-white/[0.08] dark:text-white/55",
+        "relative size-8 shrink-0 overflow-hidden rounded-full bg-black/[0.06] text-[11px] font-semibold uppercase leading-none tracking-tight text-black/55 dark:bg-white/[0.08] dark:text-white/55",
+        showPhoto ? "inline-block" : "inline-flex items-center justify-center",
         className,
       )}
       aria-hidden
@@ -30,7 +31,7 @@ export function CalendarGuestAvatar({ email, name, imageUrl, className }: Props)
         <img
           src={remoteUrl}
           alt=""
-          className="size-full object-cover"
+          className="block size-full object-cover"
           referrerPolicy="no-referrer"
           onError={() => setUseInitials(true)}
         />

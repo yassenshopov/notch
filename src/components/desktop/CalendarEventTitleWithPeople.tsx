@@ -3,29 +3,45 @@ import type { CalendarEvent } from "../../lib/calendar"
 import { findPeopleInEventTitle, peopleForEventDisplay } from "../../lib/calendar-event-people"
 import { usePeopleOptional } from "../../context/PeopleContext"
 import { findPersonNamePositions, groupPersonNamePositions } from "../../lib/people-matching"
-import { personEmailKey } from "../../lib/notch-people"
+import { parseNotchPersonIdFromEmail, personEmailKey } from "../../lib/notch-people"
+import { PersonPageLink } from "../people/PersonPageLink"
 import { cn } from "../../lib/utils"
 import { CalendarGuestAvatar } from "./CalendarGuestAvatar"
+
+type PersonChip = {
+  personId: string | null
+  email: string
+  label: string
+  imageUrl: string | null
+}
+
+type Segment = { type: "text"; text: string } | { type: "people"; label: string; people: PersonChip[] }
 
 type Props = {
   event: CalendarEvent
   className?: string
 }
 
+function personIdForEmail(
+  email: string,
+  roster: readonly { id: string; email: string | null }[],
+  personId?: string | null,
+) {
+  if (personId) return personId
+  const fromKey = parseNotchPersonIdFromEmail(email)
+  if (fromKey) return fromKey
+  const normalized = email.trim().toLowerCase()
+  return roster.find((p) => p.email?.trim().toLowerCase() === normalized)?.id ?? null
+}
+
 export function CalendarEventTitleWithPeople({ event, className }: Props) {
   const peopleCtx = usePeopleOptional()
+  const roster = peopleCtx?.people ?? []
 
-  const segments = useMemo(() => {
+  const segments = useMemo((): Segment[] => {
     if (peopleCtx && peopleCtx.people.length > 0) {
       const positions = findPersonNamePositions(event.summary, peopleCtx.people)
       if (positions.length > 0) {
-        type Segment =
-          | { type: "text"; text: string }
-          | {
-              type: "people"
-              label: string
-              people: Array<{ email: string; label: string; imageUrl: string | null }>
-            }
         const out: Segment[] = []
         let cursor = 0
         for (const group of groupPersonNamePositions(positions)) {
@@ -36,6 +52,7 @@ export function CalendarEventTitleWithPeople({ event, className }: Props) {
             type: "people",
             label: group.matchedName,
             people: group.people.map((person) => ({
+              personId: person.id,
               email: personEmailKey(person),
               label: group.matchedName,
               imageUrl: person.imageUrl,
@@ -50,36 +67,31 @@ export function CalendarEventTitleWithPeople({ event, className }: Props) {
       }
     }
 
-    const people = (
-      peopleCtx
-        ? peopleCtx.displayPeopleForEvent(event)
-        : peopleForEventDisplay(event).map((p) => ({
-            name: p.name?.trim() || p.email,
-            email: p.email,
-            imageUrl: null as string | null,
-          }))
-    ).map((p) => ({
+    const displayPeople = peopleCtx
+      ? peopleCtx.displayPeopleForEvent(event)
+      : peopleForEventDisplay(event).map((p) => ({
+          name: p.name?.trim() || p.email,
+          email: p.email,
+          imageUrl: null as string | null,
+          personId: null as string | null,
+        }))
+
+    const people = displayPeople.map((p) => ({
       name: p.name,
       email: p.email,
-      imageUrl: "imageUrl" in p ? p.imageUrl : null,
+      imageUrl: p.imageUrl,
+      personId: "personId" in p ? p.personId : null,
     }))
 
     if (people.length === 0) {
-      return [{ type: "text" as const, text: event.summary }]
+      return [{ type: "text", text: event.summary }]
     }
 
     const positions = findPeopleInEventTitle(event.summary, people)
     if (positions.length === 0) {
-      return [{ type: "text" as const, text: event.summary }]
+      return [{ type: "text", text: event.summary }]
     }
 
-    type Segment =
-      | { type: "text"; text: string }
-      | {
-          type: "people"
-          label: string
-          people: Array<{ email: string; label: string; imageUrl: string | null }>
-        }
     const out: Segment[] = []
     let cursor = 0
     const spanGroups = new Map<
@@ -100,11 +112,15 @@ export function CalendarEventTitleWithPeople({ event, className }: Props) {
       out.push({
         type: "people",
         label,
-        people: group.refs.map((pos) => ({
-          email: pos.email,
-          label,
-          imageUrl: people.find((p) => p.email === pos.email)?.imageUrl ?? null,
-        })),
+        people: group.refs.map((pos) => {
+          const hit = people.find((p) => p.email === pos.email)
+          return {
+            email: pos.email,
+            label,
+            imageUrl: hit?.imageUrl ?? null,
+            personId: personIdForEmail(pos.email, roster, hit?.personId ?? null),
+          }
+        }),
       })
       cursor = group.endIndex
     }
@@ -112,7 +128,7 @@ export function CalendarEventTitleWithPeople({ event, className }: Props) {
       out.push({ type: "text", text: event.summary.slice(cursor) })
     }
     return out
-  }, [event, peopleCtx])
+  }, [event, peopleCtx, roster])
 
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-0.5 gap-y-1 leading-snug", className)}>
@@ -127,25 +143,50 @@ export function CalendarEventTitleWithPeople({ event, className }: Props) {
             className="inline-flex items-center gap-1 whitespace-nowrap"
           >
             <span className="inline-flex shrink-0 items-center leading-none">
-              {segment.people.map((person, index) => (
-                <span
-                  key={`${person.email}-${index}`}
-                  className="relative inline-flex items-center leading-none"
-                  style={{
-                    marginLeft: index > 0 ? -8 : 0,
-                    zIndex: segment.people.length - index,
-                  }}
-                >
+              {segment.people.map((person, index) => {
+                const avatar = (
                   <CalendarGuestAvatar
                     email={person.email}
                     name={person.label}
                     imageUrl={person.imageUrl}
                     className="size-6 shrink-0 text-[10px]"
                   />
-                </span>
-              ))}
+                )
+                return (
+                  <span
+                    key={`${person.email}-${index}`}
+                    className="relative inline-flex items-center leading-none"
+                    style={{
+                      marginLeft: index > 0 ? -8 : 0,
+                      zIndex: segment.people.length - index,
+                    }}
+                  >
+                    {person.personId ? (
+                      <PersonPageLink
+                        personId={person.personId}
+                        ariaLabel={`Open ${person.label}`}
+                        className="inline-block shrink-0 rounded-full p-0 leading-none hover:bg-transparent dark:hover:bg-transparent"
+                      >
+                        {avatar}
+                      </PersonPageLink>
+                    ) : (
+                      avatar
+                    )}
+                  </span>
+                )
+              })}
             </span>
-            <span className="leading-snug">{segment.label}</span>
+            {segment.people.length === 1 && segment.people[0]?.personId ? (
+              <PersonPageLink
+                personId={segment.people[0].personId}
+                ariaLabel={`Open ${segment.label}`}
+                className="font-inherit leading-snug"
+              >
+                <span className="leading-snug">{segment.label}</span>
+              </PersonPageLink>
+            ) : (
+              <span className="leading-snug">{segment.label}</span>
+            )}
           </span>
         ),
       )}
