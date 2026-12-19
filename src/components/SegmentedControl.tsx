@@ -60,7 +60,7 @@ const variantStyles: Record<
   pi: {
     track: "relative flex shrink-0 gap-1 rounded-full bg-black/6 p-1 dark:bg-white/10",
     button: "relative z-10 flex-1 rounded-full px-3 py-1.5 text-[12px] font-semibold",
-    indicator: "rounded-full bg-white shadow-sm dark:bg-[#222]",
+    indicator: "rounded-full bg-white dark:bg-[#222]",
     selectedText: "text-[#111] dark:text-white",
     idleText:
       "text-black/50 hover:text-black/70 dark:text-white/50 dark:hover:text-white/75",

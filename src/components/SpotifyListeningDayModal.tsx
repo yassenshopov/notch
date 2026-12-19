@@ -100,7 +100,7 @@ export function SpotifyListeningDayModal({ seed, open, onClose, onPlayUri }: Pro
           role="presentation"
         >
           <motion.div
-            className="flex max-h-[min(34rem,88vh)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-black/10 bg-[#f7f7f5] shadow-2xl dark:border-white/10 dark:bg-[#161616]"
+            className="flex max-h-[min(34rem,88vh)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-black/10 bg-[#f7f7f5] dark:border-white/10 dark:bg-[#161616]"
             initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
@@ -145,7 +145,7 @@ export function SpotifyListeningDayModal({ seed, open, onClose, onPlayUri }: Pro
                     <img
                       src={featuredArt}
                       alt=""
-                      className="size-16 shrink-0 rounded-lg object-cover shadow-sm"
+                      className="size-16 shrink-0 rounded-lg object-cover"
                     />
                   ) : (
                     <div className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-[#1db954]/15 text-[#169c46]">

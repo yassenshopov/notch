@@ -121,7 +121,7 @@ export function DesktopCommandPalette({
       role="presentation"
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-black/10 bg-[#f7f7f5] shadow-2xl dark:border-white/10 dark:bg-[#161616]"
+        className="w-full max-w-lg overflow-hidden rounded-2xl border border-black/10 bg-[#f7f7f5] dark:border-white/10 dark:bg-[#161616]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Command palette"

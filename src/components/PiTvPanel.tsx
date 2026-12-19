@@ -68,7 +68,7 @@ export function PiTvPanel({ spotify, onTvAction }: Props) {
                 className={cn(
                   "flex aspect-[4/3] flex-col items-center justify-center rounded-xl border text-[13px] font-semibold tabular-nums transition",
                   active
-                    ? "border-transparent text-white shadow-sm"
+                    ? "border-transparent text-white"
                     : "border-black/10 bg-black/[0.03] text-black/55 hover:bg-black/[0.06] dark:border-white/12 dark:bg-white/[0.06] dark:text-white/55 dark:hover:bg-white/10",
                   (!nowPlaying.connected || switchingMode) && "opacity-50",
                 )}
@@ -92,7 +92,7 @@ export function PiTvPanel({ spotify, onTvAction }: Props) {
               <img
                 src={nowPlaying.artUrl}
                 alt=""
-                className="size-16 shrink-0 rounded-lg object-cover shadow-sm"
+                className="size-16 shrink-0 rounded-lg object-cover"
               />
             ) : (
               <div className="size-16 shrink-0 rounded-lg bg-black/10 dark:bg-white/10" />

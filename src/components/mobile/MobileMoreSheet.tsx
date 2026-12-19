@@ -35,7 +35,7 @@ export function MobileMoreSheet({ open, active, onClose, onSelect }: Props) {
     <div className="fixed inset-0 z-[150] flex flex-col bg-black/55" role="presentation">
       <button type="button" className="min-h-0 flex-1" aria-label="Close menu" onClick={onClose} />
       <div
-        className="max-h-[min(72vh,520px)] shrink-0 overflow-hidden rounded-t-2xl border border-white/10 bg-[#121212] text-white shadow-2xl"
+        className="max-h-[min(72vh,520px)] shrink-0 overflow-hidden rounded-t-2xl border border-white/10 bg-[#121212] text-white"
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
         role="dialog"
         aria-label="More panels"

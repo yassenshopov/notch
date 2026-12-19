@@ -53,7 +53,7 @@ export function CarTripJourneyPanel({
                 <button
                   type="button"
                   onClick={() => setMapFs(true)}
-                  className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-full border border-black/10 bg-white/90 px-2.5 py-1 text-[10px] font-semibold text-black/65 shadow-sm backdrop-blur-sm hover:bg-white dark:border-white/12 dark:bg-[#1a1a1a]/90 dark:text-white/75"
+                  className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-full border border-black/10 bg-white/90 px-2.5 py-1 text-[10px] font-semibold text-black/65 backdrop-blur-sm hover:bg-white dark:border-white/12 dark:bg-[#1a1a1a]/90 dark:text-white/75"
                   aria-label="Open advanced full-screen map"
                 >
                   <Maximize2 className="size-3" aria-hidden />

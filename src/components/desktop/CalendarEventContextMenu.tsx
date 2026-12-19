@@ -58,7 +58,7 @@ export function CalendarEventContextMenu({ event, position, onClose, onDelete }:
   return createPortal(
     <div
       ref={menuRef}
-      className="fixed z-[228] min-w-[11rem] overflow-hidden rounded-xl border border-black/10 bg-[#f7f7f5] py-1 shadow-lg dark:border-white/15 dark:bg-[#1e1e1e]"
+      className="fixed z-[228] min-w-[11rem] overflow-hidden rounded-xl border border-black/10 bg-[#f7f7f5] py-1 dark:border-white/15 dark:bg-[#1e1e1e]"
       style={{
         top: menuStyle?.top ?? position.y,
         left: menuStyle?.left ?? position.x,

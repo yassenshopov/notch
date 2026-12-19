@@ -42,7 +42,7 @@ export function ChartHoverTooltip({
     <div
       ref={ref}
       className={cn(
-        "pointer-events-none fixed z-[9999] flex flex-col items-center gap-0.5 whitespace-nowrap rounded-lg px-2 py-1 text-center shadow-md",
+        "pointer-events-none fixed z-[9999] flex flex-col items-center gap-0.5 whitespace-nowrap rounded-lg px-2 py-1 text-center",
         !style && "invisible",
         className,
       )}

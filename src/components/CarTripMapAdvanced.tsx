@@ -274,7 +274,7 @@ export function CarTripMapAdvanced({
               </button>
               {layerOpen ? (
                 <div
-                  className="car-trip-map-layer-panel mt-1.5 w-52 rounded-xl border border-black/10 bg-white/95 p-2 shadow-lg dark:border-white/12 dark:bg-[#1a1a1a]/95"
+                  className="car-trip-map-layer-panel mt-1.5 w-52 rounded-xl border border-black/10 bg-white/95 p-2 dark:border-white/12 dark:bg-[#1a1a1a]/95"
                   onPointerDown={(e) => e.stopPropagation()}
                 >
                   <p className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-black/40 dark:text-white/40">

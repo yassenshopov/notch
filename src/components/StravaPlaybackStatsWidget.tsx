@@ -44,7 +44,7 @@ function PlaybackScrubTrack({
         />
       </div>
       <div
-        className="pointer-events-none absolute top-1/2 size-[18px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-white shadow-md will-change-[left] dark:border-white/95"
+        className="pointer-events-none absolute top-1/2 size-[18px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-white will-change-[left] dark:border-white/95"
         style={{ left: `${pct}%`, backgroundColor: accent }}
         aria-hidden
       />

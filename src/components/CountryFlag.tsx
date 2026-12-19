@@ -29,7 +29,7 @@ export function CountryFlag({ code, className, title }: Props) {
   const flag = (
     <Flag
       className={cn(
-        "inline-block shrink-0 rounded-[2px] shadow-sm ring-1 ring-black/10 dark:ring-white/15",
+        "inline-block shrink-0 rounded-[2px] ring-1 ring-black/10 dark:ring-white/15",
         className,
       )}
     />

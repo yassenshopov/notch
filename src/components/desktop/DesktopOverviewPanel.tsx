@@ -176,8 +176,8 @@ export function DesktopOverviewPanel(props: Props) {
 
   const booting =
     (cards.weather && weatherLoading && !weather) ||
-    (cards.calendar && calendarLoading && !calendar.connected && calendar.configured) ||
-    (cards.github && githubLoading && github.configured && !github.login) ||
+    (cards.calendar && calendarLoading && !calendar.configured && !calendar.connected) ||
+    (cards.github && githubLoading && !github.login) ||
     (cards.cursor && cursorLoading && cursor.connected && !cursor.usage) ||
     (cards.strava && stravaLoading && strava.connected && !strava.stats) ||
     (cards.markets && marketsLoading && !markets.quotes?.length && !markets.error)

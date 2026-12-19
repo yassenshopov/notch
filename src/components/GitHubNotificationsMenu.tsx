@@ -132,7 +132,7 @@ export function GitHubNotificationsMenu({ seed, onInboxChanged, className }: Pro
         <div
           id={menuId}
           role="menu"
-          className="absolute right-0 top-full z-50 mt-1.5 flex w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(26rem,65vh)] flex-col overflow-hidden rounded-xl border border-black/10 bg-[#f7f7f5] shadow-lg dark:border-white/12 dark:bg-[#111111]"
+          className="absolute right-0 top-full z-50 mt-1.5 flex w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(26rem,65vh)] flex-col overflow-hidden rounded-xl border border-black/10 bg-[#f7f7f5] dark:border-white/12 dark:bg-[#111111]"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between gap-2 border-b border-black/8 px-3 py-2 dark:border-white/10">

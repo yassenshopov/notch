@@ -18,7 +18,7 @@ export function CarTripDownloadButton({ trip, className, label, format = "csv" }
       type="button"
       onClick={() => (format === "json" ? downloadCarTripJson(trip) : downloadCarTripCsv(trip))}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg border border-black/10 bg-white px-3 py-1.5 text-[12px] font-medium text-black/80 shadow-sm hover:bg-black/[0.02] dark:border-white/15 dark:bg-[#1a1a1a] dark:text-white/85 dark:hover:bg-white/[0.06]",
+        "inline-flex items-center justify-center gap-1.5 rounded-lg border border-black/10 bg-white px-3 py-1.5 text-[12px] font-medium text-black/80 hover:bg-black/[0.02] dark:border-white/15 dark:bg-[#1a1a1a] dark:text-white/85 dark:hover:bg-white/[0.06]",
         className,
       )}
       aria-label={`${text} for ${trip.title}`}

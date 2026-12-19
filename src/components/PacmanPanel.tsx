@@ -249,7 +249,7 @@ export function PacmanPanel() {
                         "absolute inset-[10%] rounded-full rounded-b-none",
                         ghostHere.mode === "frightened"
                           ? "bg-blue-500 dark:bg-blue-400"
-                          : "shadow-sm dark:shadow-[0_0_4px_rgba(0,0,0,0.35)]",
+                          : "",
                       )}
                       style={
                         ghostHere.mode === "frightened"

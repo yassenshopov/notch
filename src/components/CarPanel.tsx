@@ -406,7 +406,7 @@ function CarOverviewTab({ snapshot, desktop }: { snapshot: CarSnapshot; desktop:
             status={vehicle.status}
             plate={vehicle.plate}
             modelId={vehicle.viewerModel}
-            className="h-full min-h-[inherit] w-full border-0 bg-gradient-to-b from-black/[0.03] via-black/[0.01] to-black/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] dark:from-white/[0.06] dark:via-transparent dark:to-white/[0.04]"
+            className="h-full min-h-[inherit] w-full border-0 bg-gradient-to-b from-black/[0.03] via-black/[0.01] to-black/[0.05] dark:from-white/[0.06] dark:via-transparent dark:to-white/[0.04]"
             label={modelLabel}
           />
         </div>

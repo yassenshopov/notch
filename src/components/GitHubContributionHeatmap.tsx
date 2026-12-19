@@ -222,7 +222,7 @@ function HeatmapTooltip({
     <div
       ref={ref}
       className={cn(
-        "pointer-events-none fixed z-[9999] flex flex-col gap-0.5 rounded-xl border border-black/10 bg-[#f7f7f5] px-2.5 py-2 shadow-lg dark:border-white/12 dark:bg-[#111111]",
+        "pointer-events-none fixed z-[9999] flex flex-col gap-0.5 rounded-xl border border-black/10 bg-[#f7f7f5] px-2.5 py-2 dark:border-white/12 dark:bg-[#111111]",
         showPie ? "max-w-[min(15.5rem,calc(100vw-2rem))]" : "max-w-[min(16rem,calc(100vw-2rem))]",
         !style && "invisible",
       )}

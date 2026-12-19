@@ -103,7 +103,7 @@ export function GitHubContributionPeriodSelect({
             ref={menuRef}
             role="listbox"
             aria-label="Contribution period"
-            className="fixed z-[2000] overflow-hidden rounded-xl border border-black/10 bg-[#f7f7f5] py-1 shadow-lg shadow-black/10 dark:border-white/12 dark:bg-[#161616] dark:shadow-black/40"
+            className="fixed z-[2000] overflow-hidden rounded-xl border border-black/10 bg-[#f7f7f5] py-1 dark:border-white/12 dark:bg-[#161616]"
             style={{
               top: menuStyle.top,
               left: menuStyle.left,
