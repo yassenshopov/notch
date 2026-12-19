@@ -35,18 +35,58 @@ export function resolveCalendarColor(
   return NOTCH_CALENDAR_SWATCHES[fallbackIndex % NOTCH_CALENDAR_SWATCHES.length]!
 }
 
+/** Candidate calendar ids for settings / snapshot color maps (handles id prefix vs calendarId). */
+export function calendarColorLookupKeys(
+  event: Pick<CalendarEvent, "id" | "calendarId">,
+): string[] {
+  const keys: string[] = []
+  const push = (raw: string | null | undefined) => {
+    const id = raw?.trim()
+    if (!id || keys.includes(id)) return
+    keys.push(id)
+  }
+  push(event.calendarId)
+  const colon = event.id.indexOf(":")
+  if (colon >= 0) push(event.id.slice(0, colon))
+  push(eventCalendarId(event))
+  return keys
+}
+
+function pickColorFromMap(
+  map: Record<string, string> | undefined,
+  keys: readonly string[],
+): string | null {
+  if (!map) return null
+  for (const key of keys) {
+    const color = map[key]?.trim()
+    if (color && isValidCalendarColor(color)) return color
+  }
+  return null
+}
+
 export function eventDisplayColor(
   event: Pick<CalendarEvent, "color" | "calendarId" | "id">,
   calendarColorOverrides?: Record<string, string>,
-  /** When set, used instead of per-event Google colors if no custom override. */
+  /** Google-synced calendar color per calendar id (before Notch overrides). */
   calendarColorsById?: Record<string, string>,
+  /** When set, used for calendar-level fallback after per-event colors. */
+  resolvedCalendarColorsById?: Record<string, string>,
 ): string {
-  const calId = eventCalendarId(event)
-  const custom = calendarColorOverrides?.[calId]?.trim()
-  if (custom && isValidCalendarColor(custom)) return custom
-  const fromCalendar = calendarColorsById?.[calId]?.trim()
-  if (fromCalendar && isValidCalendarColor(fromCalendar)) return fromCalendar
-  return event.color?.trim() || DEFAULT_CALENDAR_COLOR
+  const keys = calendarColorLookupKeys(event)
+
+  const notch = pickColorFromMap(calendarColorOverrides, keys)
+  if (notch) return notch
+
+  const eventHex = event.color?.trim()
+  if (eventHex && isValidCalendarColor(eventHex)) return eventHex
+
+  const fromCalendar = pickColorFromMap(
+    resolvedCalendarColorsById ?? calendarColorsById,
+    keys,
+  )
+  if (fromCalendar) return fromCalendar
+
+  return DEFAULT_CALENDAR_COLOR
 }
 
 export function withCalendarColorOverrides(

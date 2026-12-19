@@ -26,8 +26,23 @@ describe("calendar colors", () => {
 
   it("prefers per-calendar override over Google color", () => {
     expect(eventDisplayColor(event, { "cal-primary": "#ff00aa" })).toBe("#ff00aa")
-    expect(eventDisplayColor(event, {}, { "cal-primary": "#111111" })).toBe("#111111")
+    expect(eventDisplayColor(event, {}, { "cal-primary": "#111111" })).toBe("#7986cb")
+    expect(eventDisplayColor(event, {}, {}, { "cal-primary": "#22aabb" })).toBe("#7986cb")
+    expect(
+      eventDisplayColor({ ...event, color: null }, {}, {}, { "cal-primary": "#22aabb" }),
+    ).toBe("#22aabb")
     expect(eventDisplayColor(event, {}, {})).toBe("#7986cb")
+  })
+
+  it("matches overrides on event id prefix when calendarId differs", () => {
+    const mismatched: CalendarEvent = {
+      ...event,
+      calendarId: "wrong-id",
+      color: "#111111",
+    }
+    expect(
+      eventDisplayColor(mismatched, { "cal-primary": "#ff00aa" }),
+    ).toBe("#ff00aa")
   })
 
   it("resolves calendar list display colors", () => {
