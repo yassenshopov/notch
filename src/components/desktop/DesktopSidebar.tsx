@@ -38,6 +38,7 @@ export function DesktopSidebar({
   const groupLabel = dark ? "text-white/30" : "text-black/35"
   return (
     <aside
+      aria-label="Desktop sidebar"
       className={cn(
         "flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-r transition-[width,background-color,border-color,color] duration-300 ease-[var(--notch-ease)]",
         sidebar,
@@ -66,7 +67,10 @@ export function DesktopSidebar({
       </div>
 
       <LayoutGroup id="desktop-sidebar-nav">
-        <nav className="desktop-scroll desktop-scroll-sidebar min-h-0 flex-1 basis-0 space-y-4 px-2 py-3">
+        <nav
+          aria-label="Desktop sidebar"
+          className="desktop-scroll desktop-scroll-sidebar min-h-0 flex-1 basis-0 space-y-4 px-2 py-3"
+        >
           {DESKTOP_NAV_GROUPS.map((group) => (
             <div key={group.id}>
               {!collapsed ? (
@@ -91,6 +95,7 @@ export function DesktopSidebar({
                     <li key={id}>
                       <motion.button
                         type="button"
+                        data-testid={`nav-${id}`}
                         title={collapsed ? panelLabel(id) : undefined}
                         aria-current={active ? "page" : undefined}
                         onClick={() => onSelect(id)}

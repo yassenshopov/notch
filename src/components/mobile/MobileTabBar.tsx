@@ -32,6 +32,7 @@ export function MobileTabBar({ active, panels, onSelect }: Props) {
             <li key={p} className="min-w-0 flex-1">
               <button
                 type="button"
+                data-testid={`mobile-tab-${p}`}
                 onClick={() => onSelect(p)}
                 aria-current={selected ? "page" : undefined}
                 className={cn(

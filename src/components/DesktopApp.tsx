@@ -83,6 +83,7 @@ export function DesktopApp({ initialPanel }: Props) {
   return (
     <PanelLayoutContext.Provider value="desktop">
       <div
+        data-testid="desktop-app"
         className={cn(
           "flex h-full max-h-full min-h-0 w-full flex-1 overflow-hidden transition-colors duration-[480ms] ease-[var(--notch-ease)]",
           bg,
@@ -98,6 +99,8 @@ export function DesktopApp({ initialPanel }: Props) {
         />
         <main
           ref={mainRef}
+          data-testid="desktop-main"
+          data-active-panel={activePanel}
           className={cn(
             "min-h-0 min-w-0 flex-1 basis-0 overflow-x-hidden",
             activePanel === "calendar"

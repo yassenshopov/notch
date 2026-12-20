@@ -190,8 +190,19 @@ export function eventLocalDayKey(event: Pick<CalendarEvent, "start" | "allDay">)
   return localDateKeyFromInstant(d)
 }
 
+/** Whether an event should appear on a calendar sheet day (local). */
+export function eventOnCalendarDay(event: CalendarEvent, dayKey: string) {
+  if (!eventOverlapsDateRange(event, dayKey, dayKey)) return false
+  if (event.allDay) return true
+  const endMs = new Date(event.end).getTime()
+  const startMs = dayStartMs(dayKey)
+  // Timed ends exactly at this day's midnight belong to the previous sheet only.
+  if (Number.isFinite(endMs) && endMs === startMs) return false
+  return true
+}
+
 export function eventsOnDay(events: CalendarEvent[], dayKey: string) {
-  return events.filter((e) => eventLocalDayKey(e) === dayKey)
+  return events.filter((e) => eventOnCalendarDay(e, dayKey))
 }
 
 function dayStartMs(dayKey: string) {

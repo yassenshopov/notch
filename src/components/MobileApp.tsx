@@ -65,7 +65,7 @@ export function MobileApp() {
   const headerTitle = panelLabel(panel)
 
   const shell = (
-    <div className="flex h-full min-h-0 w-full flex-col bg-[#0a0a0a] text-white">
+    <div data-testid="mobile-app" className="flex h-full min-h-0 w-full flex-col bg-[#0a0a0a] text-white">
       {driving ? <RecordingBanner /> : null}
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 px-4 pb-2 pt-[max(0.65rem,env(safe-area-inset-top))]">
           <div className="min-w-0">
@@ -75,6 +75,7 @@ export function MobileApp() {
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
+              data-testid="mobile-more-trigger"
               className="rounded-full p-2.5 text-white/50 hover:bg-white/10"
               aria-label="More panels"
               onClick={() => setMoreOpen(true)}
@@ -84,7 +85,11 @@ export function MobileApp() {
             <ClerkAuthControls dark compact className="pt-0.5" />
           </div>
         </header>
-      <main className="relative min-h-0 flex-1 overflow-hidden px-2 py-3">
+      <main
+        data-testid="mobile-main"
+        data-active-panel={panel}
+        className="relative min-h-0 flex-1 overflow-hidden px-2 py-3"
+      >
         <MobilePullRefreshIndicator
           pullPx={pull.pullPx}
           refreshing={pull.refreshing}

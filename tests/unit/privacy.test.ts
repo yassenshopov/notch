@@ -15,4 +15,15 @@ describe("privacy masks", () => {
     expect(maskLogin("yassenshopov", true)).toBe("ya•••")
     expect(maskLogin("ab", true)).toBe("ab")
   })
+
+  it("leaves values unchanged when privacy is off", () => {
+    expect(maskHost("secret.host.local", false)).toBe("secret.host.local")
+    expect(maskLogin("longusername", false)).toBe("longusername")
+  })
+
+  it("masks short emails and single-label hosts", () => {
+    expect(maskEmail("a@b.co", true)).toBe("•••@•••")
+    expect(maskHost("pi", true)).toBe("••")
+    expect(maskHost("  ", true)).toBe("  ")
+  })
 })

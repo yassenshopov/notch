@@ -646,6 +646,7 @@ export function Notch() {
 
   return (
     <div
+      data-testid="notch-root"
       className="h-full w-full min-h-0 overflow-hidden select-none"
       data-notch-layout={expanded ? "expanded-tight" : "collapsed"}
     >

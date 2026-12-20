@@ -3,11 +3,11 @@ import { eventsOnDay, eventLocalDayKey, type CalendarEvent } from "../../src/lib
 
 const sleepUtc = "2026-12-18T23:48:00.000Z"
 
-const timed = (start: string): CalendarEvent => ({
+const timed = (start: string, end = "2026-12-19T08:24:00.000Z"): CalendarEvent => ({
   id: "cal:sleep",
   summary: "Sleep",
   start,
-  end: "2026-12-19T08:24:00.000Z",
+  end,
   allDay: false,
   location: null,
   joinUrl: null,
@@ -36,5 +36,20 @@ describe("calendar day bucketing", () => {
     const event = timed("2026-12-19T01:48:00")
     expect(eventLocalDayKey(event)).toBe("2026-12-19")
     expect(eventsOnDay([event], "2026-12-19")).toEqual([event])
+  })
+
+  it("excludes timed events whose end is exactly the next midnight", () => {
+    const event = timed("2026-12-19T18:00:00", "2026-12-20T00:00:00")
+    expect(eventsOnDay([event], "2026-12-19")).toEqual([event])
+    expect(eventsOnDay([event], "2026-12-20")).toHaveLength(0)
+  })
+
+  it("includes timed events on every local day they overlap", () => {
+    const event = timed("2026-12-19T22:00:00", "2026-12-21T07:00:00")
+    expect(eventsOnDay([event], "2026-12-19")).toEqual([event])
+    expect(eventsOnDay([event], "2026-12-20")).toEqual([event])
+    expect(eventsOnDay([event], "2026-12-21")).toEqual([event])
+    expect(eventsOnDay([event], "2026-12-18")).toHaveLength(0)
+    expect(eventsOnDay([event], "2026-12-22")).toHaveLength(0)
   })
 })

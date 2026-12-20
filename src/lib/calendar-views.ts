@@ -222,14 +222,8 @@ export type TimedBlockLayout = TimedBlock & {
   columnCount: number
 }
 
-function blockRange(block: TimedBlock) {
-  return { start: block.topPx, end: block.topPx + block.heightPx }
-}
-
 function blocksOverlap(a: TimedBlock, b: TimedBlock) {
-  const ra = blockRange(a)
-  const rb = blockRange(b)
-  return ra.start < rb.end - 0.5 && rb.start < ra.end - 0.5
+  return a.startMin < b.endMin && b.startMin < a.endMin
 }
 
 export function layoutTimedBlocks(
@@ -245,12 +239,15 @@ export function layoutTimedBlocks(
     .map((event) => {
       const segment = timedSegmentOnDay(event, dayKey)
       if (!segment) return null
-      const endMin = Math.max(segment.startMin + 15, segment.endMin)
       const clampStart = Math.max(segment.startMin, gridStartMin)
-      const clampEnd = Math.min(endMin, gridEndMin)
-      if (clampEnd <= gridStartMin || clampStart >= gridEndMin) return null
-      const topPx = (clampStart - gridStartMin) * pxPerMin
-      const heightPx = Math.max(18, (clampEnd - clampStart) * pxPerMin)
+      const clampEnd = Math.min(segment.endMin, gridEndMin)
+      if (clampEnd <= clampStart || clampEnd <= gridStartMin || clampStart >= gridEndMin) {
+        return null
+      }
+      const layoutHeightPx = (clampEnd - clampStart) * pxPerMin
+      const heightPx = Math.max(18, layoutHeightPx)
+      const topPx =
+        (clampStart - gridStartMin) * pxPerMin - Math.max(0, heightPx - layoutHeightPx)
       return { event, topPx, heightPx, startMin: clampStart, endMin: clampEnd }
     })
     .filter((b): b is TimedBlock => b !== null)
@@ -263,7 +260,7 @@ export function layoutTimedBlocksColumns(
   gridHeightPx = defaultGridHeightPx(),
 ): TimedBlockLayout[] {
   const blocks = layoutTimedBlocks(events, dayKey, gridHeightPx).sort(
-    (a, b) => a.topPx - b.topPx || b.heightPx - a.heightPx,
+    (a, b) => a.startMin - b.startMin || b.endMin - a.endMin,
   )
 
   const columns: TimedBlock[][] = []
@@ -272,7 +269,7 @@ export function layoutTimedBlocksColumns(
     for (let c = 0; c < columns.length; c++) {
       const col = columns[c]
       const last = col[col.length - 1]
-      if (last.topPx + last.heightPx <= block.topPx + 0.5) {
+      if (last.endMin <= block.startMin) {
         col.push(block)
         placed = true
         break

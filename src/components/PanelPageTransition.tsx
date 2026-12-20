@@ -29,6 +29,8 @@ export function PanelPageTransition({ panelKey, children, className }: Props) {
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={panelKey}
+        data-testid="panel-root"
+        data-panel={panelKey}
         variants={panelVariants}
         initial="initial"
         animate="animate"

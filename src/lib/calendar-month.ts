@@ -1,5 +1,5 @@
 import type { CalendarEvent } from "./calendar"
-import { eventLocalDayKey } from "./calendar"
+import { eventsOnDay } from "./calendar"
 import { eventDisplayColor } from "./calendar-colors"
 
 export type CalendarMonthCell = {
@@ -28,17 +28,6 @@ function localDateKeyFromDate(d: Date) {
   return `${y}-${m}-${day}`
 }
 
-function eventsByDay(events: CalendarEvent[]) {
-  const map = new Map<string, CalendarEvent[]>()
-  for (const e of events) {
-    const key = eventLocalDayKey(e)
-    const list = map.get(key) ?? []
-    list.push(e)
-    map.set(key, list)
-  }
-  return map
-}
-
 export function buildCalendarMonth(
   events: CalendarEvent[],
   viewMonth: Date,
@@ -49,7 +38,6 @@ export function buildCalendarMonth(
   const year = viewMonth.getFullYear()
   const month = viewMonth.getMonth()
   const monthLabel = viewMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })
-  const byDay = eventsByDay(events)
   const todayKey = localDateKeyFromDate(new Date())
 
   const first = new Date(year, month, 1, 12)
@@ -59,7 +47,7 @@ export function buildCalendarMonth(
 
   const pushCell = (d: Date, inMonth: boolean) => {
     const key = localDateKeyFromDate(d)
-    const dayEvents = byDay.get(key) ?? []
+    const dayEvents = eventsOnDay(events, key)
     const eventColors = [
       ...new Set(
         dayEvents.map((e) =>
