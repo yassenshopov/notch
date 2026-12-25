@@ -5,6 +5,11 @@ import {
   expandedWindowPadding,
   expandedWindowPixelSize,
 } from "../../src/lib/notch-expanded-chrome"
+import {
+  notchShellFill,
+  notchShellGlassExtras,
+  notchUsesGlassSurface,
+} from "../../src/lib/notch-glass-chrome"
 import { notchShellRadii } from "../../src/lib/notch-shell-radii"
 import {
   clampSlot,
@@ -76,5 +81,19 @@ describe("notchShellRadii", () => {
     expect(radii.borderTopRightRadius).toBe(20)
     expect(radii.borderBottomLeftRadius).toBe(20)
     expect(radii.borderBottomRightRadius).toBe(20)
+  })
+})
+
+describe("notch glass chrome", () => {
+  it("uses frosted glass unless album-themed", () => {
+    expect(notchUsesGlassSurface(false)).toBe(true)
+    expect(notchUsesGlassSurface(true)).toBe(false)
+    expect(notchShellFill(true, true, "#112233")).toBe("#112233")
+    expect(notchShellFill(true, false, "#112233")).toContain("rgba")
+  })
+
+  it("applies blur and elevation on glass shells", () => {
+    expect(notchShellGlassExtras(false).backdropFilter).toContain("blur")
+    expect(notchShellGlassExtras(true).border).toContain("rgba")
   })
 })

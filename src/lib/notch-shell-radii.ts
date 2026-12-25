@@ -12,7 +12,7 @@ export function notchShellRadii(
   expanded: boolean,
   collapsedHeight: number,
   collapsedWidth?: number,
-  edge: NotchEdge = "top",
+  _edge: NotchEdge = "top",
 ): NotchShellRadii {
   const cap = expanded ? 22 : collapsedHeight / 2
   const pillRadius = (w: number, h: number) => Math.min(h / 2, w / 2)

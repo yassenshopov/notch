@@ -40,8 +40,8 @@ export function collapsedShellSize(
 
 /** Content box inset inside the collapsed OS window — keep in sync with shellSize(). */
 export function collapsedShellPadding(
-  edge: NotchPlacement["edge"],
-  form: NotchForm,
+  _edge: NotchPlacement["edge"],
+  _form: NotchForm,
 ) {
   const pad = SHELL_EDGE_INSET
   return { top: pad, right: pad, bottom: pad, left: pad }
