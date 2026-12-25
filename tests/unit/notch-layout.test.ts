@@ -15,12 +15,12 @@ import {
 import type { NotchPlacement } from "../../src/config/settings"
 
 describe("notch placement grid (renderer)", () => {
-  it("clamps slots and resolves corner pill forms", () => {
+  it("clamps slots and uses a pill at every slot", () => {
     expect(clampSlot("top", -5)).toBe(0)
     const max = clampSlot("top", 99_999)
-    expect(resolveForm("top", 0)).toBe("corner-tl")
-    expect(resolveForm("top", max)).toBe("corner-tr")
-    expect(resolveForm("left", 0)).toBe("corner-tl")
+    expect(resolveForm("top", 0)).toBe("pill")
+    expect(resolveForm("top", max)).toBe("pill")
+    expect(resolveForm("left", 0)).toBe("pill")
     expect(resolveForm("top", Math.floor(max / 2))).toBe("pill")
   })
 
@@ -32,7 +32,7 @@ describe("notch placement grid (renderer)", () => {
 
   it("withPlacementForm fills form from edge/slot", () => {
     const placement = withPlacementForm({ displayId: 1, edge: "top", slot: 0 })
-    expect(placement.form).toBe("corner-tl")
+    expect(placement.form).toBe("pill")
   })
 })
 
@@ -70,9 +70,11 @@ describe("expanded window chrome", () => {
 })
 
 describe("notchShellRadii", () => {
-  it("zeros the docked corner for corner-tl collapsed shells", () => {
-    const radii = notchShellRadii("corner-tl", false, 48, 48)
-    expect(radii.borderTopLeftRadius).toBe(0)
-    expect(radii.borderBottomRightRadius).toBeGreaterThan(0)
+  it("rounds all corners for collapsed pill shells", () => {
+    const radii = notchShellRadii("pill", false, 40, 152)
+    expect(radii.borderTopLeftRadius).toBe(20)
+    expect(radii.borderTopRightRadius).toBe(20)
+    expect(radii.borderBottomLeftRadius).toBe(20)
+    expect(radii.borderBottomRightRadius).toBe(20)
   })
 })

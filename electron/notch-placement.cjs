@@ -4,8 +4,10 @@ const grid = require("./notch-placement-grid.cjs")
 const windowMotion = require("./notch-window-motion.cjs")
 const collapsedSize = require("./notch-collapsed-size.cjs")
 
-/** Horizontal room for concave ears beyond the pill (top edge / side shells) */
+/** Match src/lib/notch-expanded-chrome.ts — expanded panel gutter */
 const EAR_PAD = 36
+/** Match src/lib/notch-shell-metrics.ts — gap to display edge */
+const SHELL_EDGE_INSET = 12
 
 const EDGES = new Set(["top", "left", "right"])
 
@@ -91,22 +93,8 @@ function displayContainingY(screenX, screenY) {
   return screen.getDisplayNearestPoint({ x: screenX, y: screenY })
 }
 
-function earPadsForPlacement(edge, form) {
-  if (edge === "top") {
-    if (form === "corner-tl" || form === "corner-tr") {
-      return { start: EAR_PAD, end: EAR_PAD }
-    }
-    return { start: EAR_PAD, end: EAR_PAD }
-  }
-  if (edge === "left") {
-    if (form === "corner-tl") return { start: 0, end: EAR_PAD }
-    return { start: EAR_PAD, end: EAR_PAD }
-  }
-  if (edge === "right") {
-    if (form === "corner-tr") return { start: 0, end: EAR_PAD }
-    return { start: EAR_PAD, end: EAR_PAD }
-  }
-  return { start: EAR_PAD, end: EAR_PAD }
+function earPadsForPlacement() {
+  return { start: SHELL_EDGE_INSET, end: SHELL_EDGE_INSET }
 }
 
 function shellSize(contentW, contentH, edge, form) {
@@ -118,10 +106,11 @@ function shellSize(contentW, contentH, edge, form) {
   const w = sized.width
   const h = sized.height
   const pads = earPadsForPlacement(edge, form)
+  const vertical = pads.start + pads.end
   if (edge === "left" || edge === "right") {
-    return { width: h + 16, height: w + pads.start + pads.end }
+    return { width: h + vertical, height: w + pads.start + pads.end }
   }
-  return { width: w + pads.start + pads.end, height: h + 16 }
+  return { width: w + pads.start + pads.end, height: h + vertical }
 }
 
 function positionOnDisplay(display, placement, shellW, shellH) {
@@ -468,7 +457,7 @@ function expandedWindowBounds(placement, contentW, contentH, expandedW, expanded
   const wa = display.workArea
   x = clamp(wa.x, x, wa.x + Math.max(0, wa.width - width))
   if (p.edge === "top") {
-    // Stay glued to the physical top edge (not workArea — that adds a taskbar gap)
+    // Anchor below the display edge; collapsed shell padding lifts the pill into the inset
     y = db.y
     if (y + height > db.y + db.height) {
       y = Math.max(db.y, db.y + db.height - height)

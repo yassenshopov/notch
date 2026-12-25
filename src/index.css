@@ -182,17 +182,15 @@ html.notch-mobile a {
   }
 }
 
-/*
- * Apple Dynamic Island–style top scoops.
- * Small concave ears (~10px) blend the pill into the top edge;
- * radial gradient keeps the join flush without box-shadow hacks.
- */
+/* Floating pill shell — inset from the display edge via shell padding */
 .notch-fold {
   --ear: 10px;
-  /* Nudge 1px under the screen edge to hide subpixel gaps on Windows */
-  margin-top: -1px;
-  padding-top: 1px;
   transition: transform 0.48s var(--notch-ease);
+}
+
+.notch-ear,
+.notch-fold-cap {
+  display: none;
 }
 
 .notch-edge-left.notch-fold,

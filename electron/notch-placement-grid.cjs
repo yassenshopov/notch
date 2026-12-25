@@ -36,14 +36,8 @@ function clamp01(value) {
   return Math.min(1, Math.max(0, value))
 }
 
-/** Corner silhouette when hugging a display corner. */
-function resolveForm(edge, slot) {
-  const s = clampSlot(edge, slot)
-  const topMax = slotCount("top") - 1
-  if (edge === "top" && s === 0) return "corner-tl"
-  if (edge === "top" && s === topMax) return "corner-tr"
-  if (edge === "left" && s === 0) return "corner-tl"
-  if (edge === "right" && s === 0) return "corner-tr"
+/** Floating capsule at every slot (no corner-docked silhouettes). */
+function resolveForm() {
   return "pill"
 }
 

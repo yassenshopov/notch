@@ -23,13 +23,7 @@ export function fractionForSlot(edge: NotchEdge, slot: number) {
   return clampSlot(edge, slot) / max
 }
 
-export function resolveForm(edge: NotchEdge, slot: number): NotchForm {
-  const s = clampSlot(edge, slot)
-  const topMax = slotCount("top") - 1
-  if (edge === "top" && s === 0) return "corner-tl"
-  if (edge === "top" && s === topMax) return "corner-tr"
-  if (edge === "left" && s === 0) return "corner-tl"
-  if (edge === "right" && s === 0) return "corner-tr"
+export function resolveForm(_edge: NotchEdge, _slot: number): NotchForm {
   return "pill"
 }
 

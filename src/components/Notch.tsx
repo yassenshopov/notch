@@ -46,6 +46,11 @@ import {
   EXPANDED_RAIL_GUTTER,
   EXPANDED_SIDE_INSET,
 } from "../lib/notch-expanded-chrome"
+import {
+  notchShellFill,
+  notchShellGlassExtras,
+  notchUsesGlassSurface,
+} from "../lib/notch-glass-chrome"
 import { withPlacementForm } from "../lib/notch-placement-grid"
 import { cn, formatHour, formatTemp } from "../lib/utils"
 import type { IslandFace } from "../config/settings"
@@ -486,6 +491,9 @@ export function Notch() {
 
   const unit = settings.temperatureUnit
   const fill = albumThemed && albumPalette ? albumPalette.bg : dark ? "#111111" : "#f7f7f5"
+  const glassSurface = notchUsesGlassSurface(albumThemed)
+  const shellFill = notchShellFill(dark, albumThemed, fill)
+  const shellGlassStyle = glassSurface ? notchShellGlassExtras(dark) : undefined
   const themedFg = albumThemed && albumPalette ? albumPalette.fg : null
   const collapsedPad = useMemo(
     () => collapsedShellPadding(placement.edge, placement.form),
@@ -809,7 +817,7 @@ export function Notch() {
         animate={{
           width: islandSize.width,
           height: islandSize.height,
-          backgroundColor: fill,
+          backgroundColor: glassSurface ? "transparent" : shellFill,
           ...shellRadii,
         }}
         transition={motionFeel.pill}
@@ -930,21 +938,14 @@ export function Notch() {
         <span className="notch-ear notch-ear--right" aria-hidden />
 
         <motion.div
-          className="absolute inset-0"
+          className="absolute inset-0 overflow-hidden"
           initial={false}
           animate={{
-            backgroundColor: fill,
+            backgroundColor: shellFill,
             ...shellRadii,
           }}
           transition={albumThemed ? fillTransition : motionFeel.pill}
-          style={
-            !dark && !albumThemed
-              ? {
-                  boxShadow:
-                    "inset 0 -1px 0 rgba(0,0,0,0.05), inset 1px 0 0 rgba(0,0,0,0.03), inset -1px 0 0 rgba(0,0,0,0.03)",
-                }
-              : undefined
-          }
+          style={shellGlassStyle}
         />
 
         {/* Cover art flush left (bleeds into the ear) — fades into the album fill */}

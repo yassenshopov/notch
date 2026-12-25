@@ -15,6 +15,17 @@ export function notchShellRadii(
   edge: NotchEdge = "top",
 ): NotchShellRadii {
   const cap = expanded ? 22 : collapsedHeight / 2
+  const pillRadius = (w: number, h: number) => Math.min(h / 2, w / 2)
+
+  if (!expanded && form === "pill") {
+    const r = pillRadius(collapsedWidth ?? collapsedHeight, collapsedHeight)
+    return {
+      borderTopLeftRadius: r,
+      borderTopRightRadius: r,
+      borderBottomLeftRadius: r,
+      borderBottomRightRadius: r,
+    }
+  }
 
   if (!expanded && (form === "corner-tl" || form === "corner-tr")) {
     const side = Math.max(collapsedWidth ?? collapsedHeight, collapsedHeight)
@@ -37,14 +48,6 @@ export function notchShellRadii(
 
   if (expanded) {
     const r = cap
-    if (edge === "top" && form === "pill") {
-      return {
-        borderTopLeftRadius: 0,
-        borderTopRightRadius: 0,
-        borderBottomLeftRadius: r,
-        borderBottomRightRadius: r,
-      }
-    }
     return {
       borderTopLeftRadius: r,
       borderTopRightRadius: r,
@@ -53,10 +56,11 @@ export function notchShellRadii(
     }
   }
 
+  const r = pillRadius(collapsedWidth ?? collapsedHeight, collapsedHeight)
   return {
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-    borderBottomLeftRadius: cap,
-    borderBottomRightRadius: cap,
+    borderTopLeftRadius: r,
+    borderTopRightRadius: r,
+    borderBottomLeftRadius: r,
+    borderBottomRightRadius: r,
   }
 }

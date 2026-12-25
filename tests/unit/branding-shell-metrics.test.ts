@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { MINT_PANEL_GREEN } from "../../src/lib/mint-theme"
 import { PI_PANEL_RED } from "../../src/lib/pi-theme"
-import { collapsedShellSize, earPadsForPlacement, EAR_PAD } from "../../src/lib/notch-shell-metrics"
+import {
+  collapsedShellSize,
+  earPadsForPlacement,
+  SHELL_EDGE_INSET,
+} from "../../src/lib/notch-shell-metrics"
 
 describe("panel brand colors", () => {
   it("exposes stable Mint and Pi accent hex values", () => {
@@ -11,10 +15,16 @@ describe("panel brand colors", () => {
 })
 
 describe("notch shell metrics", () => {
-  it("applies ear pads on top and corner-adjusted sides", () => {
-    expect(EAR_PAD).toBeGreaterThan(0)
-    expect(earPadsForPlacement("top", "pill")).toEqual({ start: EAR_PAD, end: EAR_PAD })
-    expect(earPadsForPlacement("left", "corner-tl")).toEqual({ start: 0, end: EAR_PAD })
+  it("applies symmetric edge inset for floating pills", () => {
+    expect(SHELL_EDGE_INSET).toBeGreaterThan(0)
+    expect(earPadsForPlacement("top", "pill")).toEqual({
+      start: SHELL_EDGE_INSET,
+      end: SHELL_EDGE_INSET,
+    })
+    expect(earPadsForPlacement("left", "pill")).toEqual({
+      start: SHELL_EDGE_INSET,
+      end: SHELL_EDGE_INSET,
+    })
   })
 
   it("sizes side-docked shells swapping width/height", () => {

@@ -1,22 +1,14 @@
 import type { NotchForm, NotchPlacement } from "../config/settings"
 import { collapsedContentDimensions } from "./notch-collapsed-size"
 
-/** Match electron/notch-placement.cjs — room for concave ears beyond the pill */
+/** Match electron/notch-placement.cjs — expanded panel gutter beside the island */
 export const EAR_PAD = 36
 
-export function earPadsForPlacement(edge: NotchPlacement["edge"], form: NotchForm) {
-  if (edge === "top") {
-    return { start: EAR_PAD, end: EAR_PAD }
-  }
-  if (edge === "left") {
-    if (form === "corner-tl") return { start: 0, end: EAR_PAD }
-    return { start: EAR_PAD, end: EAR_PAD }
-  }
-  if (edge === "right") {
-    if (form === "corner-tr") return { start: 0, end: EAR_PAD }
-    return { start: EAR_PAD, end: EAR_PAD }
-  }
-  return { start: EAR_PAD, end: EAR_PAD }
+/** Gap between the pill and the display edge (floating capsule, not docked). */
+export const SHELL_EDGE_INSET = 12
+
+export function earPadsForPlacement(_edge: NotchPlacement["edge"], _form: NotchForm) {
+  return { start: SHELL_EDGE_INSET, end: SHELL_EDGE_INSET }
 }
 
 export function collapsedShellSize(
@@ -33,15 +25,16 @@ export function collapsedShellSize(
   const w = sized.width
   const h = sized.height
   const pads = earPadsForPlacement(edge, form)
+  const vertical = pads.start + pads.end
   if (edge === "left" || edge === "right") {
     return {
-      shellW: h + 16,
+      shellW: h + vertical,
       shellH: w + pads.start + pads.end,
     }
   }
   return {
     shellW: w + pads.start + pads.end,
-    shellH: h + 16,
+    shellH: h + vertical,
   }
 }
 
@@ -50,9 +43,6 @@ export function collapsedShellPadding(
   edge: NotchPlacement["edge"],
   form: NotchForm,
 ) {
-  const pads = earPadsForPlacement(edge, form)
-  if (edge === "left" || edge === "right") {
-    return { top: pads.start, right: 16, bottom: pads.end, left: 0 }
-  }
-  return { top: 0, right: pads.end, bottom: 16, left: pads.start }
+  const pad = SHELL_EDGE_INSET
+  return { top: pad, right: pad, bottom: pad, left: pad }
 }

@@ -10,9 +10,9 @@ describe("notch-placement-grid", () => {
     expect(grid.clampSlot("top", 999)).toBeLessThanOrEqual(grid.slotCount("top") - 1)
   })
 
-  it("resolves corner forms", () => {
-    expect(grid.resolveForm("top", 0)).toBe("corner-tl")
+  it("uses a pill at every slot", () => {
+    expect(grid.resolveForm("top", 0)).toBe("pill")
     const max = grid.slotCount("top") - 1
-    expect(grid.resolveForm("top", max)).toBe("corner-tr")
+    expect(grid.resolveForm("top", max)).toBe("pill")
   })
 })
