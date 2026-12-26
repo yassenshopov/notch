@@ -61,6 +61,9 @@ const PacmanPanel = lazy(() => import("./PacmanPanel").then((m) => ({ default: m
 const DesktopOverviewPanel = lazy(() =>
   import("./desktop/DesktopOverviewPanel").then((m) => ({ default: m.DesktopOverviewPanel })),
 )
+const HealthPanel = lazy(() =>
+  import("./HealthPanel").then((m) => ({ default: m.HealthPanel })),
+)
 
 type Props = {
   activePanel: NotchPanel
@@ -206,15 +209,10 @@ export function NotchActivePanel(props: Props) {
 
   let body: ReactNode
   if (activePanel === "overview") {
-    if (!props.onNavigatePanel) {
-      body = (
-        <div className="text-[13px] text-black/45 dark:text-white/45">Today overview is desktop-only.</div>
-      )
-    } else {
-      body = (
+    body = (
         <DesktopOverviewPanel
           compact={layout === "compact"}
-          onNavigate={props.onNavigatePanel}
+          onNavigate={props.onNavigatePanel ?? (() => undefined)}
           weather={data}
           weatherLoading={props.weatherLoading}
           weatherError={error}
@@ -234,8 +232,7 @@ export function NotchActivePanel(props: Props) {
           calendar={calendarSnapshot}
           calendarLoading={calendarLoading}
         />
-      )
-    }
+    )
   } else if (activePanel === "settings") {
     body = (
       <SettingsPanel
@@ -357,6 +354,8 @@ export function NotchActivePanel(props: Props) {
     body = <AirQualityPanel data={data} />
   } else if (activePanel === "people") {
     body = <PeoplePanel />
+  } else if (activePanel === "health") {
+    body = <HealthPanel />
   } else if (activePanel === "calendar") {
     body = (
       <CalendarPanel

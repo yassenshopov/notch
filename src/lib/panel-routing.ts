@@ -19,6 +19,7 @@ export type NotchPanel =
   | "air"
   | "calendar"
   | "people"
+  | "health"
   | "controls"
   | "pacman"
   | "settings"
@@ -69,6 +70,7 @@ export const DESKTOP_NAV_PANELS: NotchPanel[] = [
   "air",
   "calendar",
   "people",
+  "health",
   "cursor",
   "clock",
   "markets",
@@ -120,6 +122,8 @@ export function panelLabel(panel: NotchPanel): string {
       return "Calendar"
     case "people":
       return "People"
+    case "health":
+      return "Health"
     case "controls":
       return "Controls"
     case "pacman":

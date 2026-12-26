@@ -655,3 +655,45 @@ html.notch-mobile a {
   background: rgb(26 26 26 / 0.94);
   color: rgb(255 255 255 / 0.85);
 }
+
+/* Health log sleep — react-day-picker in notch popover */
+.sleep-rdp .rdp-root {
+  --rdp-accent-color: rgb(79 70 229);
+  --rdp-accent-background-color: rgb(79 70 229 / 0.15);
+  --rdp-day-width: 2.35rem;
+  --rdp-day-height: 2.35rem;
+  --rdp-day_button-width: 2.2rem;
+  --rdp-day_button-height: 2.2rem;
+  width: 100%;
+  max-width: 100%;
+  font-size: 13px;
+}
+
+.sleep-rdp .rdp-months {
+  max-width: 100%;
+}
+
+.sleep-rdp .rdp-month_grid {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.sleep-rdp .rdp-weekday,
+.sleep-rdp .rdp-day {
+  width: 14.2857%;
+  padding: 0;
+}
+
+.sleep-rdp .rdp-day_button {
+  width: 100%;
+  max-width: var(--rdp-day_button-width);
+  height: auto;
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+
+.dark .sleep-rdp .rdp-root {
+  --rdp-accent-color: rgb(129 140 248);
+  --rdp-accent-background-color: rgb(129 140 248 / 0.18);
+  color: rgb(255 255 255 / 0.88);
+}

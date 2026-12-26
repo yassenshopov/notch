@@ -8,6 +8,8 @@ const { runLoopbackOAuth } = require("./oauth-loopback.cjs")
 const SCOPES = [
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/calendar.events",
+  /** Secondary calendar creation (Fitness & Health for sleep logging). */
+  "https://www.googleapis.com/auth/calendar",
 ].join(" ")
 const CALLBACK_PORT = 43112
 let calendarAuthInFlight = false
@@ -17,6 +19,7 @@ const CALENDAR_DB_STALE_MS = 30 * 60 * 1000
 const CALENDAR_SYNC_PAST_MONTHS = 12
 const CALENDAR_SYNC_FUTURE_YEARS = 5
 const kv = require("./snapshot-kv.cjs")
+const settingsStore = require("./settings-store.cjs")
 const { readTokenFile, writeTokenFile, clearTokenFile } = require("./secure-token-file.cjs")
 const CALENDAR_KV_NS = "calendar"
 
@@ -254,11 +257,18 @@ async function googleCalendarFetch(pathname, options = {}, allow401Retry = true)
     throw err
   }
 
+  const { signal: _ignoredSignal, ...restOptions } = options
+  const timeoutSignal =
+    typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(25_000)
+      : undefined
+
   const res = await fetch(`https://www.googleapis.com/calendar/v3${pathname}`, {
-    ...options,
+    ...restOptions,
+    signal: timeoutSignal,
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      ...(options.headers || {}),
+      ...(restOptions.headers || {}),
     },
   })
 
@@ -542,8 +552,208 @@ function startAuth() {
         expires_at: Date.now() + (tokens.expires_in ?? 3600) * 1000,
       })
       cache = { at: 0, events: [], calendars: [] }
+      clearPinnedSleepCalendarId()
     },
   })
+}
+
+const SLEEP_GCAL_EVENT_SUMMARY = "Sleep"
+/** Sleep blocks are written to this calendar (created if missing). */
+const SLEEP_GCAL_TARGET_CALENDAR = "Fitness & Health (new)"
+
+function normalizeCalendarSummary(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/&amp;/g, "&")
+}
+
+function calendarSummaryMatches(a, b) {
+  return normalizeCalendarSummary(a) === normalizeCalendarSummary(b)
+}
+
+/** Same breadth as calendar snapshot UI — hidden / unselected included. */
+async function fetchAllCalendarsForSleepLookup() {
+  const calendars = []
+  let pageToken = null
+
+  do {
+    const params = new URLSearchParams({
+      minAccessRole: "reader",
+      maxResults: "250",
+      showHidden: "true",
+    })
+    if (pageToken) params.set("pageToken", pageToken)
+
+    const res = await googleCalendarFetch(`/users/me/calendarList?${params}`)
+    if (!res.ok) throw new Error("calendar_list_failed")
+
+    const data = await res.json()
+    for (const cal of data.items ?? []) {
+      if (cal.deleted === true) continue
+      if (cal.accessRole === "freeBusyReader") continue
+      const summary = cal.summaryOverride || cal.summary || cal.id
+      calendars.push({
+        id: cal.id,
+        summary,
+        canonicalSummary: cal.summary || "",
+        writable: cal.accessRole === "owner" || cal.accessRole === "writer",
+        summaryOverride: cal.summaryOverride || "",
+      })
+    }
+    pageToken = data.nextPageToken || null
+  } while (pageToken)
+
+  return calendars
+}
+
+/** Match canonical Google calendar name only — not summaryOverride (local rename). */
+function calendarRowMatchesSleepTarget(cal, targetName = SLEEP_GCAL_TARGET_CALENDAR) {
+  const canonical = cal.canonicalSummary || ""
+  if (!canonical) return false
+  return calendarSummaryMatches(canonical, targetName)
+}
+
+async function loadSleepCalendarCandidates() {
+  return fetchAllCalendarsForSleepLookup()
+}
+
+function readPinnedSleepCalendarId() {
+  const settings = settingsStore.readSettings()
+  const id = settings?.health?.sleepGoogleCalendarId
+  return typeof id === "string" && id.trim() ? id.trim() : null
+}
+
+function pinSleepCalendarId(calendarId) {
+  if (!calendarId) return
+  const settings = settingsStore.readSettings()
+  if (settings?.health?.sleepGoogleCalendarId === calendarId) return
+  settingsStore.writeSettings({
+    health: {
+      ...(settings.health || {}),
+      sleepGoogleCalendarId: calendarId,
+    },
+  })
+}
+
+function clearPinnedSleepCalendarId() {
+  const settings = settingsStore.readSettings()
+  if (!settings?.health?.sleepGoogleCalendarId) return
+  settingsStore.writeSettings({
+    health: {
+      ...(settings.health || {}),
+      sleepGoogleCalendarId: null,
+    },
+  })
+}
+
+async function fetchCanonicalCalendarSummary(calendarId) {
+  const listRes = await googleCalendarFetch(
+    `/users/me/calendarList/${encodeURIComponent(calendarId)}`,
+  )
+  if (listRes.ok) {
+    const row = await listRes.json()
+    const fromList = typeof row.summary === "string" ? row.summary.trim() : ""
+    if (fromList) return fromList
+  }
+
+  const res = await googleCalendarFetch(`/calendars/${encodeURIComponent(calendarId)}`)
+  if (!res.ok) return null
+  const data = await res.json()
+  return typeof data.summary === "string" ? data.summary.trim() : null
+}
+
+async function calendarIdMatchesSleepTarget(
+  calendarId,
+  targetName = SLEEP_GCAL_TARGET_CALENDAR,
+) {
+  if (!calendarId) return false
+  const summary = await fetchCanonicalCalendarSummary(calendarId)
+  if (!summary) return false
+  return calendarSummaryMatches(summary, targetName)
+}
+
+async function resolveSleepTargetCalendarId(targetName = SLEEP_GCAL_TARGET_CALENDAR) {
+  const pinned = readPinnedSleepCalendarId()
+  if (pinned && (await calendarIdMatchesSleepTarget(pinned, targetName))) {
+    return pinned
+  }
+  if (pinned) {
+    clearPinnedSleepCalendarId()
+  }
+
+  const list = await loadSleepCalendarCandidates()
+  const matches = list.filter((cal) => cal.writable && calendarRowMatchesSleepTarget(cal, targetName))
+  if (matches.length === 0) {
+    const readOnly = list.find((cal) => calendarRowMatchesSleepTarget(cal, targetName))
+    if (readOnly) return { error: "calendar_write_denied" }
+    return { error: "calendar_target_missing" }
+  }
+
+  const exact =
+    matches.find((cal) =>
+      calendarSummaryMatches(cal.canonicalSummary || "", targetName),
+    ) ?? matches[0]
+  const calendarId = exact.id
+  pinSleepCalendarId(calendarId)
+  cache = { at: 0, events: cache.events, calendars: cache.calendars }
+  return calendarId
+}
+
+async function createSleepEvent(payload) {
+  if (!isConnected()) {
+    return { ok: false, error: "not_connected" }
+  }
+  if (!payload || typeof payload !== "object") {
+    return { ok: false, error: "invalid_payload" }
+  }
+  const sleepStart = typeof payload.sleepStart === "string" ? payload.sleepStart.trim() : ""
+  const sleepEnd = typeof payload.sleepEnd === "string" ? payload.sleepEnd.trim() : ""
+  const requestedName =
+    typeof payload.calendarName === "string" && payload.calendarName.trim()
+      ? payload.calendarName.trim()
+      : SLEEP_GCAL_TARGET_CALENDAR
+  if (!sleepStart || !sleepEnd) {
+    return { ok: false, error: "invalid_payload" }
+  }
+  if (!calendarSummaryMatches(requestedName, SLEEP_GCAL_TARGET_CALENDAR)) {
+    return { ok: false, error: "calendar_target_missing" }
+  }
+
+  try {
+    const resolved = await resolveSleepTargetCalendarId(requestedName)
+    if (resolved && typeof resolved === "object" && resolved.error) {
+      return { ok: false, error: resolved.error }
+    }
+    const calendarId = typeof resolved === "string" ? resolved : ""
+    if (!calendarId || !(await calendarIdMatchesSleepTarget(calendarId, requestedName))) {
+      return { ok: false, error: "calendar_target_missing" }
+    }
+
+    const created = await createEvent({
+      calendarId,
+      summary: SLEEP_GCAL_EVENT_SUMMARY,
+      start: sleepStart,
+      end: sleepEnd,
+    })
+    if (created.ok) {
+      pinSleepCalendarId(calendarId)
+    }
+    return created
+  } catch (err) {
+    if (
+      err &&
+      typeof err === "object" &&
+      (err.name === "TimeoutError" || err.name === "AbortError")
+    ) {
+      return { ok: false, error: "timeout" }
+    }
+    if (err && typeof err === "object" && "code" in err && err.code === "not_connected") {
+      return { ok: false, error: "not_connected" }
+    }
+    return { ok: false, error: "create_failed" }
+  }
 }
 
 async function createEvent(payload) {
@@ -594,15 +804,23 @@ async function createEvent(payload) {
     if (res.status === 401 || res.status === 403) {
       return { ok: false, error: "calendar_write_denied" }
     }
+    if (res.status === 400) {
+      return { ok: false, error: "invalid_payload" }
+    }
     return { ok: false, error: "create_failed" }
   }
 
   const item = await res.json()
-  const calendars = await fetchCalendarList()
-  const calMeta = calendars.find((c) => c.id === calendarId)
-  const calendarSummary = calMeta?.summary || null
-  const calendarColor = calMeta?.color || DEFAULT_CALENDAR_COLOR
-  const event = mapGcalEvent(item, calendarId, calendarSummary, calendarColor)
+  let event = null
+  try {
+    const calendars = await fetchCalendarList()
+    const calMeta = calendars.find((c) => c.id === calendarId)
+    const calendarSummary = calMeta?.summary || null
+    const calendarColor = calMeta?.color || DEFAULT_CALENDAR_COLOR
+    event = mapGcalEvent(item, calendarId, calendarSummary, calendarColor)
+  } catch {
+    event = mapGcalEvent(item, calendarId, null, DEFAULT_CALENDAR_COLOR)
+  }
   cache = { at: 0, events: cache.events, calendars: cache.calendars }
   return { ok: true, event }
 }
@@ -769,6 +987,7 @@ async function moveEvent(payload) {
 
 function disconnect() {
   clearTokens()
+  clearPinnedSleepCalendarId()
   void kv.remove(CALENDAR_KV_NS, "default")
   return snapshot({ force: true })
 }
@@ -782,6 +1001,7 @@ module.exports = {
   startAuth,
   disconnect,
   createEvent,
+  createSleepEvent,
   deleteEvent,
   updateEvent,
   moveEvent,

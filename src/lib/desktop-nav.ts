@@ -10,7 +10,7 @@ export const DESKTOP_NAV_GROUPS: DesktopNavGroup[] = [
   {
     id: "today",
     label: "Today",
-    panels: ["overview", "weather", "air", "calendar", "people", "clock"],
+    panels: ["overview", "weather", "air", "calendar", "people", "health", "clock"],
   },
   {
     id: "media",
