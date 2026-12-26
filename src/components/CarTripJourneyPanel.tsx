@@ -4,7 +4,8 @@ import { CarTripDownloadButton } from "./CarTripDownloadButton"
 import type { CarTrip } from "../lib/car-mock"
 import { telemetrySeriesFromSamples, telemetryTableRows } from "../lib/car-obd-telemetry"
 import type { ObdTripAnalytics } from "../lib/car-obd-schema"
-import { cn, formatShortDate } from "../lib/utils"
+import { useClockFormat } from "../config/settings-store"
+import { cn, formatClockSeconds, formatShortDate } from "../lib/utils"
 import { MetricChart } from "./MetricChart"
 
 const CarTripsMap = lazy(() => import("./CarTripsMap").then((m) => ({ default: m.CarTripsMap })))
@@ -20,10 +21,6 @@ type Props = {
   showSampleTable?: boolean
 }
 
-function formatTripTime(iso: string) {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-}
-
 export function CarTripJourneyPanel({
   trip,
   mapHeight,
@@ -31,6 +28,8 @@ export function CarTripJourneyPanel({
   showMap = true,
   showSampleTable = true,
 }: Props) {
+  const clockFormat = useClockFormat()
+  const formatTripTime = (iso: string) => formatClockSeconds(iso, clockFormat)
   const [mapFs, setMapFs] = useState(false)
   const series = useMemo(() => telemetrySeriesFromSamples(trip.telemetry ?? []), [trip.telemetry])
   const tableRows = useMemo(() => telemetryTableRows(trip.telemetry ?? []), [trip.telemetry])

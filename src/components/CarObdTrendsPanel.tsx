@@ -1,12 +1,14 @@
 import type { CarObdSnapshot } from "../lib/car-mock"
 import session from "../data/mazda6-obd-session.json"
-import { cn, formatShortDate } from "../lib/utils"
+import { useClockFormat } from "../config/settings-store"
+import { cn, formatClock, formatShortDate } from "../lib/utils"
 
 type Props = {
   obd: CarObdSnapshot
 }
 
 export function CarObdTrendsPanel({ obd }: Props) {
+  const clockFormat = useClockFormat()
   const timeline = obd.scanTimeline ?? []
   const snapshotTable = session.mode01Snapshot as { pid: string; name: string; value: string }[]
 
@@ -30,7 +32,7 @@ export function CarObdTrendsPanel({ obd }: Props) {
                 {timeline.map((ev) => (
                   <tr key={`${ev.capturedAt}-${ev.artifact}`} className="border-t border-black/[0.04] dark:border-white/[0.06]">
                     <td className="px-3 py-1.5 text-black/60 dark:text-white/65">
-                      {new Date(ev.capturedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+                      {formatClock(ev.capturedAt, clockFormat)}
                     </td>
                     <td className="px-3 py-1.5 text-black/80 dark:text-white/85">{ev.kind}</td>
                     <td className="px-3 py-1.5 font-mono text-[10px] text-black/45 dark:text-white/45">{ev.artifact}</td>

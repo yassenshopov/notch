@@ -29,6 +29,7 @@ import { CarDesktopTripsRefresh } from "./CarDesktopTripsRefresh"
 import { CarMobileDriveControls } from "./CarMobileDriveControls"
 import { CarObdTrendsPanel } from "./CarObdTrendsPanel"
 import { CarTripJourneyPanel } from "./CarTripJourneyPanel"
+import { CarTripTrendsSummary } from "./CarTripTrendsSummary"
 import { SegmentedControl } from "./SegmentedControl"
 
 const CarModelViewer = lazy(() =>
@@ -580,6 +581,7 @@ function CarTravelTab({ snapshot, desktop }: { snapshot: CarSnapshot; desktop: b
     <div className="space-y-4">
       <CarTabTitle snapshot={snapshot} desktop={desktop} />
       <CarDesktopTripsRefresh selectedTrip={selectedTrip} />
+      <CarTripTrendsSummary trips={snapshot.tripHistory} />
       <CarMobileDriveControls />
       <div className={cn("space-y-4", desktop && "grid gap-4 xl:grid-cols-12")}>
       <div className={cn(desktop && "xl:col-span-7 space-y-4")}>

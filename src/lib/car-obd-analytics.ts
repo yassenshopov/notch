@@ -8,8 +8,6 @@ import {
   WARM_COOLANT_C,
 } from "./car-obd-journey-phase"
 import { estimateDistanceKm } from "./car-obd-telemetry"
-import seed from "../data/mazda6-obd-capability-seed.json"
-
 const BASELINE_STFT = 1.0
 const BASELINE_LTFT = 3.0
 const BASELINE_VOLTAGE = 13.4
@@ -320,7 +318,4 @@ export function finalizeJourneyRecord(record: CarObdJourneyRecord): CarObdJourne
   return { ...record, analytics: computeTripAnalytics(record) }
 }
 
-/** Historical baseline stub — extend when aggregating past trips in Supabase. */
-export function vehicleBaselineNote(): string {
-  return `Seed baseline from ${(seed as { source: string }).source}`
-}
+export { vehicleBaselineNote } from "./car-trip-trends"
