@@ -15,6 +15,7 @@ import { usePanelLayout } from "../lib/panel-layout"
 import { MetricChart } from "./MetricChart"
 import { PanelHeaderActions } from "./PanelHeaderActions"
 import { ServerStatsPanelDesktopSkeleton } from "./desktop/DesktopSkeleton"
+import { ServerHomelabActions } from "./ServerHomelabActions"
 
 type Props = {
   title: string
@@ -264,6 +265,13 @@ export function ServerStatsPanel({
           </p>
         </div>
         <PanelHeaderActions>
+          <ServerHomelabActions
+            flavor={flavor}
+            status={status}
+            onRefresh={onRefresh}
+            refreshing={refreshing}
+            className="hidden lg:flex"
+          />
           <button
             type="button"
             aria-label={`Refresh ${title}`}
@@ -275,6 +283,14 @@ export function ServerStatsPanel({
           </button>
         </PanelHeaderActions>
       </header>
+
+      <ServerHomelabActions
+        flavor={flavor}
+        status={status}
+        onRefresh={onRefresh}
+        refreshing={refreshing}
+        className="mb-4 lg:hidden"
+      />
 
       {loading ? (
         desktop ? (
