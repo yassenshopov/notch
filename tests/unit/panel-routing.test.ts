@@ -112,6 +112,7 @@ describe("panelForCollapsedTap", () => {
       "air",
       "calendar",
       "people",
+      "health",
       "controls",
       "pacman",
       "settings",

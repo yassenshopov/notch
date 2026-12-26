@@ -3,7 +3,8 @@ import { useState } from "react"
 import { usePanelLayout } from "../lib/panel-layout"
 import type { WifiSenseLiveState } from "../lib/wifi-sense"
 import { wifiSensePost } from "../lib/wifi-sense"
-import { cn } from "../lib/utils"
+import { useClockFormat } from "../config/settings-store"
+import { cn, formatClock } from "../lib/utils"
 import { MetricChart } from "./MetricChart"
 import { PanelHeaderActions } from "./PanelHeaderActions"
 
@@ -54,6 +55,7 @@ function ConnectionPill({ state }: { state: WifiSenseLiveState["connectionState"
 }
 
 export function WifiSensePanel({ agentUrl, token, state, onRefreshStatus }: Props) {
+  const clockFormat = useClockFormat()
   const layout = usePanelLayout()
   const desktop = layout === "desktop"
   const sample = state.latestSample
@@ -197,7 +199,7 @@ export function WifiSensePanel({ agentUrl, token, state, onRefreshStatus }: Prop
                       .slice(0, 20)
                       .map((ev) => (
                         <li key={`${ev.ts}-${ev.kind}`}>
-                          {new Date(ev.ts * 1000).toLocaleTimeString()} · {ev.kind} · {Math.round(ev.intensity * 100)}%
+                          {formatClock(ev.ts * 1000, clockFormat)} · {ev.kind} · {Math.round(ev.intensity * 100)}%
                         </li>
                       ))
                   )}

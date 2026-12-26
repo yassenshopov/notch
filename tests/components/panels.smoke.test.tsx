@@ -34,10 +34,16 @@ describe("NotchActivePanel desktop smoke", () => {
     })
   }
 
-  it("shows desktop-only hint for overview without onNavigatePanel", () => {
+  it("renders Today overview without onNavigatePanel", async () => {
     const props = makeNotchActivePanelProps("overview")
     delete (props as { onNavigatePanel?: (p: NotchPanel) => void }).onNavigatePanel
     render(<NotchActivePanel {...props} layout="compact" />)
-    expect(screen.getByText(/desktop-only/i)).toBeInTheDocument()
+    await waitFor(
+      () => {
+        expect(screen.queryByText(/desktop-only/i)).not.toBeInTheDocument()
+        expect(screen.getByLabelText(/connection health/i)).toBeInTheDocument()
+      },
+      { timeout: 15_000 },
+    )
   })
 })

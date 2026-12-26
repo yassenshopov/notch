@@ -86,6 +86,7 @@ const NotchActivePanel = lazy(() =>
 type Panel = NotchPanel
 
 const RAIL_PANELS_LEFT: Panel[] = [
+  "overview",
   "weather",
   "spotify",
   "media",
@@ -544,6 +545,7 @@ export function Notch() {
     <Suspense fallback={null}>
       <NotchActivePanel
       activePanel={activePanel}
+      onNavigatePanel={(panel) => setPanelOverride(panel)}
       data={data}
       error={error}
       weatherLoading={loading}
