@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import type { StravaRoutePlaybackGeometry } from "../lib/strava-route-playback"
 import { activityRouteColor, type StravaActivityStreams, type StravaActivitySummary } from "../lib/strava"
+import { useClockFormat } from "../config/settings-store"
 import { buildStravaPlaybackSnapshot } from "../lib/strava-playback-stats"
 import { cn } from "../lib/utils"
 import { StravaMetricSparkline } from "./StravaMetricSparkline"
@@ -78,9 +79,10 @@ export function StravaPlaybackStatsWidget({
   onScrubEnd,
   className,
 }: Props) {
+  const clockFormat = useClockFormat()
   const snapshot = useMemo(
-    () => buildStravaPlaybackSnapshot(activity, progress, geometry, streams),
-    [activity, progress, geometry, streams],
+    () => buildStravaPlaybackSnapshot(activity, progress, geometry, streams, clockFormat),
+    [activity, progress, geometry, streams, clockFormat],
   )
 
   const accent = activityRouteColor(activity.type)

@@ -28,18 +28,36 @@ function hour12(format: ClockFormat) {
   return format === "12h"
 }
 
-export function formatHour(iso: string, format: ClockFormat) {
-  const d = new Date(iso)
+function toDate(value: string | Date | number): Date {
+  return value instanceof Date ? value : new Date(value)
+}
+
+export function formatHour(iso: string | Date | number, format: ClockFormat) {
+  const d = toDate(iso)
+  if (Number.isNaN(d.getTime())) return "—"
   return d
     .toLocaleTimeString(undefined, { hour: "numeric", hour12: hour12(format) })
     .replace(" ", "")
 }
 
-export function formatClock(iso: string, format: ClockFormat) {
-  const d = new Date(iso)
+/** Wall-clock time using Settings → Clock (12h / 24h). */
+export function formatClock(iso: string | Date | number, format: ClockFormat) {
+  const d = toDate(iso)
+  if (Number.isNaN(d.getTime())) return "—"
   return d.toLocaleTimeString(undefined, {
     hour: "2-digit",
     minute: "2-digit",
+    hour12: hour12(format),
+  })
+}
+
+export function formatClockSeconds(iso: string | Date | number, format: ClockFormat) {
+  const d = toDate(iso)
+  if (Number.isNaN(d.getTime())) return "—"
+  return d.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
     hour12: hour12(format),
   })
 }

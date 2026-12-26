@@ -1,4 +1,6 @@
+import type { ClockFormat } from "../config/settings"
 import type { StravaRoutePlaybackGeometry } from "./strava-route-playback"
+import { formatClock } from "./utils"
 import {
   activityKind,
   formatDistance,
@@ -139,11 +141,15 @@ function instantSpeedFromGeometry(
   return segMeters / segTime
 }
 
-function formatClockAtProgress(startDate: string, movingElapsedSeconds: number) {
+function formatClockAtProgress(
+  startDate: string,
+  movingElapsedSeconds: number,
+  clockFormat: ClockFormat,
+) {
   const start = new Date(startDate)
   if (Number.isNaN(start.getTime())) return "—"
   const at = new Date(start.getTime() + movingElapsedSeconds * 1000)
-  return at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+  return formatClock(at, clockFormat)
 }
 
 function formatGrade(grade: number) {
@@ -303,6 +309,7 @@ export function buildStravaPlaybackSnapshot(
   progress: number,
   geometry: StravaRoutePlaybackGeometry | null,
   streams: StravaActivityStreams | null,
+  clockFormat: ClockFormat = "24h",
 ): StravaPlaybackSnapshot {
   const p = clampProgress(progress)
   const kind = activityKind(activity.type)
@@ -323,7 +330,7 @@ export function buildStravaPlaybackSnapshot(
     activity.movingTime > 0 ? formatDuration(Math.round(movingElapsed)) : "—"
   const clock =
     activity.movingTime > 0
-      ? formatClockAtProgress(activity.startDate, movingElapsed)
+      ? formatClockAtProgress(activity.startDate, movingElapsed, clockFormat)
       : null
 
   const paceSeries = paceSeriesFromVelocity(activity, geometry, streams, routeMeters, kind)

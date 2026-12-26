@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react"
-import { defaultSettings, type AppSettings } from "./settings"
+import { defaultSettings, type AppSettings, type ClockFormat } from "./settings"
 import { isMobileNotch } from "../lib/platform/runtime"
 import {
   clearPersistedMobileSettings,
@@ -64,6 +64,19 @@ export async function hydrateSettings() {
     }
     current.expanded.width = Math.max(380, current.expanded.width)
     current.expanded.height = Math.max(580, current.expanded.height)
+    if (
+      current.health.syncSleepToGoogleCalendar === undefined ||
+      current.health.sleepGoogleCalendarId === undefined
+    ) {
+      current.health = {
+        ...current.health,
+        syncSleepToGoogleCalendar:
+          current.health.syncSleepToGoogleCalendar ??
+          defaultSettings.health.syncSleepToGoogleCalendar,
+        sleepGoogleCalendarId:
+          current.health.sleepGoogleCalendarId ?? defaultSettings.health.sleepGoogleCalendarId,
+      }
+    }
     emit()
   } catch {
     current = structuredClone(defaultSettings)
@@ -105,4 +118,8 @@ export async function resetSettings() {
 
 export function useSettings(): AppSettings {
   return useSyncExternalStore(subscribeSettings, getSettings, getSettings)
+}
+
+export function useClockFormat(): ClockFormat {
+  return useSettings().clock.format
 }

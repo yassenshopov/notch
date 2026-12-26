@@ -73,6 +73,19 @@ export type AppSettings = {
   charts: {
     style: ChartStyle
   }
+  health: {
+    /** Hex colors for sleep stage bars in the Health panel */
+    sleepStages: {
+      deep: string
+      light: string
+      rem: string
+      awake: string
+    }
+    /** When logging sleep, add a timed “Sleep” block on the Fitness & Health (new) Google Calendar. */
+    syncSleepToGoogleCalendar: boolean
+    /** Pinned Google calendar id for sleep events (must match sleepGoogleCalendarName). */
+    sleepGoogleCalendarId: string | null
+  }
   /** Collapsed pill — one face at a time, then rotate */
   island: {
     /** How long each face stays before the next */
@@ -250,6 +263,16 @@ export const defaultSettings: AppSettings = {
   theme: "system",
   charts: {
     style: "bar",
+  },
+  health: {
+    sleepStages: {
+      deep: "#4f46e5",
+      light: "#38bdf8",
+      rem: "#a78bfa",
+      awake: "#94a3b8",
+    },
+    syncSleepToGoogleCalendar: true,
+    sleepGoogleCalendarId: null,
   },
   island: {
     rotateIntervalMs: 5_000,

@@ -24,7 +24,8 @@ import { formatMarketsError, formatQuoteChange, formatQuotePrice } from "../../l
 import type { SpotifyStatus } from "../../lib/spotify"
 import { formatDistance, type StravaStatus } from "../../lib/strava"
 import type { WeatherSnapshot, WeatherCode } from "../../lib/weather"
-import { cn, formatTemp } from "../../lib/utils"
+import { cn, formatClock, formatTemp } from "../../lib/utils"
+import type { ClockFormat } from "../../config/settings"
 import { useSettings } from "../../config/settings-store"
 import {
   collectOverviewInsights,
@@ -44,6 +45,7 @@ import { PanelHeaderActions } from "../PanelHeaderActions"
 import { BentoGrid, BentoTile, bentoPad, type BentoCol } from "./DesktopBento"
 import { OverviewPanelsSettingsModal } from "./OverviewPanelsSettingsModal"
 import { DesktopOverviewPanelSkeleton, SkeletonBlock } from "./DesktopSkeleton"
+import { IntegrationHealthCard } from "../IntegrationHealthCard"
 
 type Props = {
   compact?: boolean
@@ -130,6 +132,7 @@ export function DesktopOverviewPanel(props: Props) {
   } = props
 
   const settings = useSettings()
+  const clockFormat = settings.clock.format
   const privacy = usePrivacyMode()
   const unit = settings.temperatureUnit
   const cards = resolveOverviewCards(settings)
@@ -200,6 +203,20 @@ export function DesktopOverviewPanel(props: Props) {
       )}
       onClick={(e) => e.stopPropagation()}
     >
+      <IntegrationHealthCard
+        compact={compact}
+        onNavigate={onNavigate}
+        weatherError={weatherError}
+        spotify={spotify}
+        github={github}
+        strava={strava}
+        cursor={cursor}
+        calendar={calendar}
+        markets={markets}
+        mint={mint}
+        pi={pi}
+      />
+
       <header
         className={cn("relative flex items-start justify-between gap-4", compact ? "mb-4" : "mb-6")}
       >
@@ -322,7 +339,7 @@ export function DesktopOverviewPanel(props: Props) {
               <>
                 <p className="truncate text-[16px] font-semibold tracking-tight">{upcoming.summary}</p>
                 <p className="mt-1 text-[12px] text-black/45 dark:text-white/45">
-                  {formatEventWhen(upcoming.start, upcoming.end)}
+                  {formatEventWhen(upcoming.start, upcoming.end, clockFormat)}
                 </p>
                 {todayEvents.length > 1 ? (
                   <p className="mt-2 text-[11px] text-black/40 dark:text-white/40">
@@ -725,11 +742,11 @@ function ServerGlance({
   )
 }
 
-function formatEventWhen(startIso: string, endIso: string) {
+function formatEventWhen(startIso: string, endIso: string, format: ClockFormat) {
   const start = new Date(startIso)
   const end = new Date(endIso)
   const sameDay = start.toDateString() === end.toDateString()
-  const time = start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+  const time = formatClock(startIso, format)
   if (!sameDay) {
     return `${start.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} ${time}`
   }
