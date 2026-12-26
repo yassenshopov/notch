@@ -1,6 +1,11 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { isElectronNotch, isMobileNotch, notchRuntime } from "../../src/lib/platform/runtime"
+import {
+  isElectronNotch,
+  isMobileNotch,
+  isPocketNotchShell,
+  notchRuntime,
+} from "../../src/lib/platform/runtime"
 import { resolveDark, toggledLightDarkTheme } from "../../src/lib/theme"
 import { clerkPublishableKey, isClerkConfigured } from "../../src/lib/clerk-config"
 
@@ -43,6 +48,14 @@ describe("notchRuntime", () => {
     expect(notchRuntime()).toBe("electron")
     expect(isElectronNotch()).toBe(true)
     expect(isMobileNotch()).toBe(false)
+  })
+
+  it("treats mobile hash routes as pocket shell", () => {
+    window.notch = undefined
+    const prev = window.location.hash
+    window.location.hash = "#/mobile/overview"
+    expect(isPocketNotchShell()).toBe(true)
+    window.location.hash = prev
   })
 })
 

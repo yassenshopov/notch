@@ -85,15 +85,15 @@ describe("notchShellRadii", () => {
 })
 
 describe("notch glass chrome", () => {
-  it("uses frosted glass unless album-themed", () => {
-    expect(notchUsesGlassSurface(false)).toBe(true)
+  it("uses solid fill without frosted glass", () => {
+    expect(notchUsesGlassSurface(false)).toBe(false)
     expect(notchUsesGlassSurface(true)).toBe(false)
-    expect(notchShellFill(true, true, "#112233")).toBe("#112233")
-    expect(notchShellFill(true, false, "#112233")).toContain("rgba")
+    expect(notchShellFill(true, false, "#112233")).toBe("#112233")
+    expect(notchShellFill(false, false, "#f7f7f5")).toBe("#f7f7f5")
   })
 
-  it("applies blur and elevation on glass shells", () => {
-    expect(notchShellGlassExtras(false).backdropFilter).toContain("blur")
-    expect(notchShellGlassExtras(true).border).toContain("rgba")
+  it("does not apply backdrop blur on shells", () => {
+    expect(notchShellGlassExtras(false).backdropFilter).toBeUndefined()
+    expect(notchShellGlassExtras(true).border).toBeUndefined()
   })
 })
