@@ -6,7 +6,8 @@ import {
   registerMobileSupabaseAccessor,
   setMobileClerkUserId,
 } from "./supabase/mobile-access"
-import { isMobileNotch } from "./platform/runtime"
+import { syncPocketSettingsFromSupabase } from "./mobile-settings-sync"
+import { isMobileNotch, isPocketNotchShell } from "./platform/runtime"
 
 function supabaseUrl() {
   return (
@@ -71,6 +72,15 @@ export function ClerkSupabaseBridge() {
     if (!isMobileNotch()) return
     setMobileClerkUserId(isSignedIn && user?.id ? user.id : null)
   }, [isSignedIn, user?.id])
+
+  useEffect(() => {
+    if (!isPocketNotchShell() || !authLoaded || !isSignedIn) return
+    void syncPocketSettingsFromSupabase().catch(() => undefined)
+    const id = window.setInterval(() => {
+      void syncPocketSettingsFromSupabase().catch(() => undefined)
+    }, 5 * 60_000)
+    return () => window.clearInterval(id)
+  }, [authLoaded, isSignedIn])
 
   const isSignedInRef = useRef(isSignedIn)
   const userIdRef = useRef(user?.id)

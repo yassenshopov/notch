@@ -11,7 +11,7 @@ import { StravaRouteHeatmap } from "./StravaRouteHeatmap"
 import { StravaPanelDesktopSkeleton } from "./desktop/DesktopSkeleton"
 import { readDesktopRouteFromLocation } from "../lib/desktop-route"
 import { hasElectronBridge } from "../lib/platform/electron-bridge"
-import { isMobileNotch } from "../lib/platform/runtime"
+import { isPocketNotchShell } from "../lib/platform/runtime"
 import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
 import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
 import {
@@ -62,7 +62,7 @@ export function StravaPanel({
     )
   }
 
-  const mobileReadOnly = isMobileNotch() && !hasElectronBridge()
+  const mobileReadOnly = isPocketNotchShell() && !hasElectronBridge()
   const supabaseMeta =
     "fromSupabase" in status && status.fromSupabase
       ? {

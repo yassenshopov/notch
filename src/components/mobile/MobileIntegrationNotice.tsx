@@ -24,8 +24,8 @@ export function MobileIntegrationNotice({ integration, title, className, childre
       </p>
       {supabase ? (
         <p className="mt-2 text-[11px] text-amber-100/65">
-          Car trips and read-only {integration} snapshots sync through Supabase when desktop Notch is
-          running. OAuth connect still happens on the PC.
+          Sign in with the same Clerk account as desktop. {integration} data syncs through Supabase
+          while Notch runs on your PC. OAuth and SSH still connect on desktop.
         </p>
       ) : null}
     </div>

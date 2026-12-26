@@ -33,6 +33,21 @@ export type MarketsSnapshot = {
 export async function fetchMarkets(watchlist?: MarketWatchItem[]): Promise<MarketsSnapshot> {
   const bridge = window.notch?.markets
   if (!bridge) {
+    const list = watchlist ?? []
+    const { canReadIntegrationsFromSupabase, readMarketsFromSupabase } = await import(
+      "./mobile-supabase-read"
+    )
+    if (canReadIntegrationsFromSupabase()) {
+      const remote = await readMarketsFromSupabase()
+      if (remote?.quotes?.length) {
+        const { fromSupabase: _f, syncedAt: _s, stale: _st, ...snapshot } = remote
+        return snapshot
+      }
+    }
+    if (list.length) {
+      const { fetchMarketsInBrowser } = await import("./markets-client")
+      return fetchMarketsInBrowser(list)
+    }
     return { quotes: [], error: "no_electron", configured: true }
   }
   return bridge.snapshot(watchlist)
@@ -61,7 +76,9 @@ export async function fetchMarketChart(
 export function formatMarketsError(code: string | undefined): string {
   if (!code) return "Could not load market data."
   if (code === "markets_error") return "Could not load market data. Try refresh."
-  if (code === "no_electron") return "Markets require the Notch desktop app."
+  if (code === "no_electron") {
+    return "Add symbols in Settings or sign in to load desktop-synced quotes."
+  }
   if (code === "chart_unavailable") {
     return "Chart data needs a full app restart (quit Notch, then run npm run dev again)."
   }

@@ -10,7 +10,18 @@ export async function fetchMintStatus(options?: {
 }): Promise<MintServerStatus> {
   const bridge = window.notch?.mint
   if (!bridge) {
-    return { ...emptyServerStats(options?.host ?? "mint"), error: "notch_bridge_unavailable" }
+    const host = options?.host ?? "mint"
+    const { canReadIntegrationsFromSupabase, readMintStatusFromSupabase } = await import(
+      "./mobile-supabase-read"
+    )
+    if (canReadIntegrationsFromSupabase()) {
+      const remote = await readMintStatusFromSupabase(host)
+      if (remote) {
+        const { fromSupabase: _f, syncedAt: _s, stale: _st, ...status } = remote
+        return status
+      }
+    }
+    return { ...emptyServerStats(host), error: "notch_bridge_unavailable" }
   }
   return bridge.status(options)
 }

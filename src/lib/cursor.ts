@@ -107,10 +107,22 @@ export type CursorAnalyticsPayload = {
 export async function fetchCursorStatus(options?: { force?: boolean }): Promise<CursorStatus> {
   const bridge = window.notch?.cursor
   if (!bridge) {
+    const { canReadIntegrationsFromSupabase, readCursorStatusFromSupabase } = await import(
+      "./mobile-supabase-read"
+    )
+    if (canReadIntegrationsFromSupabase()) {
+      const remote = await readCursorStatusFromSupabase()
+      if (remote) {
+        const { fromSupabase: _f, syncedAt: _s, stale: _st, ...status } = remote
+        return status
+      }
+    }
     return {
       connected: false,
+      configured: true,
       error: "no_electron",
-      message: "Run Notch with Electron (npm run dev), not the browser.",
+      message:
+        "Cursor usage syncs from desktop Notch through Supabase. Sign in and open Cursor on your PC.",
     }
   }
   return bridge.status(options)

@@ -10,7 +10,9 @@ import {
 import type { ReactNode } from "react"
 import { useSystemControls } from "../hooks/useSystemControls"
 import { usePanelLayout } from "../lib/panel-layout"
+import { isPocketNotchShell } from "../lib/platform/runtime"
 import { cn } from "../lib/utils"
+import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
 import { PanelPageHeader } from "./desktop/PanelPageHeader"
 import { BentoGrid, BentoTile, bentoPad } from "./desktop/DesktopBento"
 
@@ -32,6 +34,23 @@ export function ControlsPanel({ active }: Props) {
   } = useSystemControls(active)
 
   if (!status.supported && !loading) {
+    if (isPocketNotchShell()) {
+      return (
+        <div className="notch-scroll flex h-full flex-col px-1">
+          <PanelPageHeader className="mb-4">
+            <p className="text-[15px] font-semibold tracking-tight">Controls</p>
+            <p className="mt-1 text-[12px] text-black/45 dark:text-white/45">
+              Volume & brightness live on desktop Notch.
+            </p>
+          </PanelPageHeader>
+          <MobileIntegrationNotice integration="System controls" title="Desktop only">
+            Use Android quick settings for volume and brightness on this device. Notch desktop
+            still exposes Windows volume, brightness, Bluetooth, and playback device pickers.
+          </MobileIntegrationNotice>
+        </div>
+      )
+    }
+
     const onWindows =
       status.platform === "win32" || window.notch?.platform === "win32"
     let message = "Quick controls are Windows-only for now."

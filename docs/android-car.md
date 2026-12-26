@@ -1,6 +1,23 @@
-# Notch on Android — OBD + GPS drives
+# Notch on Android — Pocket Notch
 
-## Prerequisites
+Pocket Notch is the full mobile shell: the same panels as desktop (compact layout), with native **Car** logging and Supabase sync for integrations that need desktop OAuth or SSH.
+
+| Area | On phone |
+|------|----------|
+| Today, weather, air, calendar, clock | Live APIs + Supabase calendar |
+| Spotify, GitHub, Strava | Read-only from Supabase (desktop must run & sync) |
+| Markets | Live crypto (CoinGecko); stocks from Supabase or watchlist |
+| Mint / Pi / Cursor | SSH stats & usage from Supabase |
+| Home | 2D floor plan (3D on desktop) |
+| Car | Native OBD + GPS (this doc) |
+| People | Clerk + Supabase (same as desktop) |
+| Controls, browser media | Desktop-only; explanatory panels on phone |
+
+Sign in with the same **Clerk** account as desktop so `app_kv_snapshots` and car trips use your RLS user. Settings (watchlist, location, theme, …) pull from Supabase when newer than the local copy.
+
+## Car — OBD + GPS drives
+
+### Prerequisites
 
 - Android Studio + SDK (API 33+ recommended)
 - Mazda OBD adapter paired in **system Bluetooth** (e.g. Android-Vlink)

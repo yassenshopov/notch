@@ -14,7 +14,7 @@ import { SpotifyListenHistory } from "./SpotifyListenHistory"
 import { SpotifyLibraryHero } from "./SpotifyLibraryHero"
 import { useSpotifyInsights } from "../hooks/useSpotifyInsights"
 import { hasElectronBridge } from "../lib/platform/electron-bridge"
-import { isMobileNotch } from "../lib/platform/runtime"
+import { isPocketNotchShell } from "../lib/platform/runtime"
 import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
 import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
 import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
@@ -68,7 +68,7 @@ export function SpotifyPanel({
     durationMs: duration,
   })
 
-  const mobileReadOnly = isMobileNotch() && !hasElectronBridge()
+  const mobileReadOnly = isPocketNotchShell() && !hasElectronBridge()
 
   if (shouldShowIntegrationBootSkeleton(desktop, loading, status.configured === true)) {
     return <GenericDesktopPanelSkeleton label="Loading Spotify" />

@@ -32,6 +32,17 @@ Settings, weather detail, Spotify, GitHub, Strava, calendar, air quality, market
 - **Tray** — no taskbar button; Show / Quit from tray; Start Menu shortcut on launch
 - **Launch at login** — on by default (Settings → App)
 
+### Pocket Notch (Android)
+
+Capacitor companion app: **Today** overview, weather, Spotify/GitHub/Strava/calendar (read-only via Supabase + Clerk), live **crypto** markets, Mint/Pi/Cursor snapshots from desktop, **Car** OBD drives, 2D **Home** plan, Pac-Man, people, and settings sync. OAuth, island, wallpaper, and Windows controls stay on desktop. See [`docs/android-car.md`](docs/android-car.md).
+
+```bash
+npm run build:android
+npm run open:android
+```
+
+Browser dev: `npm run dev:web` → `http://127.0.0.1:5173/#/mobile/overview`.
+
 ## Stack
 
 - Electron (frameless, transparent, always-on-top)

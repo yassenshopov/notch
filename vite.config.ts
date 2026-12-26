@@ -32,8 +32,7 @@ function mobileAssetStubs(isMobile: boolean) {
       const imp = importer?.replace(/\\/g, "/") ?? ""
       if (imp.includes("NotchActivePanel")) {
         const lazyStubs: Record<string, string> = {
-          "./ApartmentPanel": "src/components/mobile/stubs/apartment-stub.tsx",
-          "./PacmanPanel": "src/components/mobile/stubs/pacman-stub.tsx",
+          "./ApartmentPanel": "src/components/mobile/MobileApartmentPanel.tsx",
         }
         if (lazyStubs[source]) return stub(lazyStubs[source])
       }
@@ -116,11 +115,7 @@ export default defineConfig({
         ? [
             {
               find: path.resolve("src/components/ApartmentPanel.tsx"),
-              replacement: path.resolve("src/components/mobile/stubs/apartment-stub.tsx"),
-            },
-            {
-              find: path.resolve("src/components/PacmanPanel.tsx"),
-              replacement: path.resolve("src/components/mobile/stubs/pacman-stub.tsx"),
+              replacement: path.resolve("src/components/mobile/MobileApartmentPanel.tsx"),
             },
             {
               find: path.resolve("src/components/CarModelViewer.tsx"),

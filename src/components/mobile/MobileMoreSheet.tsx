@@ -17,6 +17,7 @@ export const MOBILE_MORE_PANELS: NotchPanel[] = [
   "wifi-sense",
   "media",
   "people",
+  "health",
   "controls",
   "pacman",
 ]

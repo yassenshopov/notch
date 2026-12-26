@@ -8,7 +8,18 @@ export async function fetchPiStatus(options?: {
 }): Promise<PiServerStatus> {
   const bridge = window.notch?.pi
   if (!bridge) {
-    return { ...emptyServerStats(options?.host ?? "pi"), error: "notch_bridge_unavailable" }
+    const host = options?.host ?? "pi"
+    const { canReadIntegrationsFromSupabase, readPiStatusFromSupabase } = await import(
+      "./mobile-supabase-read"
+    )
+    if (canReadIntegrationsFromSupabase()) {
+      const remote = await readPiStatusFromSupabase(host)
+      if (remote) {
+        const { fromSupabase: _f, syncedAt: _s, stale: _st, ...status } = remote
+        return status
+      }
+    }
+    return { ...emptyServerStats(host), error: "notch_bridge_unavailable" }
   }
   return bridge.status(options)
 }

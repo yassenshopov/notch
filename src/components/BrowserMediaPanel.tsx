@@ -2,7 +2,10 @@ import { Icon } from "@iconify/react"
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
 import type { MediaSessionStatus } from "../lib/media-session"
+import { hasElectronBridge } from "../lib/platform/electron-bridge"
+import { isPocketNotchShell } from "../lib/platform/runtime"
 import { cn } from "../lib/utils"
+import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
 
 type Props = {
   status: MediaSessionStatus
@@ -10,6 +13,7 @@ type Props = {
 }
 
 export function BrowserMediaPanel({ status, onAction }: Props) {
+  const pocket = isPocketNotchShell() && !hasElectronBridge()
   const [thumbFailed, setThumbFailed] = useState(false)
   const title = status.title || "Now playing"
   const subtitle = status.artist || status.album || "System media"
@@ -36,9 +40,18 @@ export function BrowserMediaPanel({ status, onAction }: Props) {
           </p>
         </div>
         <p className="mt-1 text-[12px] text-black/45 dark:text-white/45">
-          Playback from your browser via Windows system media controls.
+          {pocket
+            ? "Synced now-playing when desktop Notch sees browser media."
+            : "Playback from your browser via Windows system media controls."}
         </p>
       </header>
+
+      {pocket && !status.title ? (
+        <MobileIntegrationNotice integration="Browser media" className="mb-4 text-left">
+          Play YouTube or other media on your PC while desktop Notch is running. Spotify takes
+          priority on the island; use this panel when the browser is the active session.
+        </MobileIntegrationNotice>
+      ) : null}
 
       <div className="flex flex-1 flex-col items-center justify-center px-2 text-center">
         <div

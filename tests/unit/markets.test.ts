@@ -27,7 +27,7 @@ describe("market formatters", () => {
 
   it("maps error codes to user-facing copy", () => {
     expect(formatMarketsError(undefined)).toContain("Could not load")
-    expect(formatMarketsError("no_electron")).toContain("desktop app")
+    expect(formatMarketsError("no_electron")).toContain("Settings")
     expect(formatMarketsError("http_429")).toContain("Rate limited")
     expect(formatMarketsError("http_503")).toContain("503")
     expect(formatMarketsError("chart_unavailable")).toContain("restart")

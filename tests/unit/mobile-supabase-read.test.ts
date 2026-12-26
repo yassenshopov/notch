@@ -3,6 +3,7 @@ import { canReadIntegrationsFromSupabase } from "../../src/lib/mobile-supabase-r
 
 vi.mock("../../src/lib/platform/runtime", () => ({
   isMobileNotch: () => true,
+  isPocketNotchShell: () => true,
 }))
 
 vi.mock("../../src/lib/platform/electron-bridge", () => ({

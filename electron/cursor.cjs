@@ -1,6 +1,7 @@
 const { createSmartCache } = require("./smart-cache.cjs")
 const { readAccessTokenFromStateDb } = require("./cursor-state-db.cjs")
 
+const kv = require("./snapshot-kv.cjs")
 const cache = createSmartCache()
 const SUMMARY_TTL_MS = 90_000
 const SUMMARY_STALE_MS = 5 * 60_000
@@ -403,18 +404,39 @@ async function fetchUsageSummaryCore(detailed) {
   }
 }
 
+function cursorMobileKvPayload(result) {
+  if (!result?.connected) return null
+  return {
+    connected: true,
+    configured: true,
+    user: result.user ?? null,
+    billing: result.billing ?? null,
+    usage: result.usage ?? null,
+    onDemand: result.onDemand ?? null,
+    messages: result.messages ?? null,
+    limits: result.limits ?? null,
+  }
+}
+
 async function getUsageSummary(options = {}) {
   const detailed = options.detailed === true
   const force = options.force === true
   const cacheKey = detailed ? "cursor:summary:detailed" : "cursor:summary"
 
   try {
-    return await cache.get(cacheKey, {
+    const result = await cache.get(cacheKey, {
       ttlMs: SUMMARY_TTL_MS,
       staleMs: SUMMARY_STALE_MS,
       force,
       fetcher: () => fetchUsageSummaryCore(detailed),
     })
+  if (!detailed) {
+    const mobilePayload = cursorMobileKvPayload(result)
+    if (mobilePayload) {
+      void kv.write("cursor", "status", mobilePayload).catch(() => {})
+    }
+  }
+  return result
   } catch (err) {
     const message = err instanceof Error ? err.message : "cursor_error"
     const needsAuth = message.includes("401") || message.includes("not_authenticated")

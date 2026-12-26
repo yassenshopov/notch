@@ -23,11 +23,12 @@ import { filterRepoWeeklyStackForHeroPeriod } from "../lib/github-repo-stack-per
 import { AnimatedNumber } from "./AnimatedNumber"
 import { GitHubProfileHeader } from "./GitHubProfileHeader"
 import { GitHubNotificationsMenu } from "./GitHubNotificationsMenu"
+import { GitHubInboxTriage } from "./GitHubInboxTriage"
 import { maskLogin, usePrivacyMode } from "../lib/privacy"
 import { GitHubPanelDesktopSkeleton } from "./desktop/DesktopSkeleton"
 import { readDesktopRouteFromLocation } from "../lib/desktop-route"
 import { hasElectronBridge } from "../lib/platform/electron-bridge"
-import { isMobileNotch } from "../lib/platform/runtime"
+import { isPocketNotchShell } from "../lib/platform/runtime"
 import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
 import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
 import {
@@ -115,7 +116,7 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
     )
   }
 
-  const mobileReadOnly = isMobileNotch() && !hasElectronBridge()
+  const mobileReadOnly = isPocketNotchShell() && !hasElectronBridge()
   const supabaseMeta =
     "fromSupabase" in status && status.fromSupabase
       ? {
@@ -318,6 +319,10 @@ export function GitHubPanel({ status, loading, refreshing, onRefresh, expanded }
     >
       {header}
       {supabaseMeta ? <MobileSupabaseSyncNote meta={supabaseMeta} className="mb-2 px-0.5" /> : null}
+      <GitHubInboxTriage
+        items={status.notifications}
+        onChanged={() => void handleRefresh()}
+      />
       <div className="mb-4">
         <GitHubTodayPanel
           weeks={status.contributions?.weeks ?? []}

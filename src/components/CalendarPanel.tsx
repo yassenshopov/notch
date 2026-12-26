@@ -13,10 +13,14 @@ import {
   googleCalendarEventRef,
   mergeCalendarSources,
   moveGoogleCalendarEvent,
+  createGoogleCalendarEvent,
   upcomingEvents,
   type CalendarEvent,
   type CalendarSnapshot,
+  type CreateCalendarEventInput,
 } from "../lib/calendar"
+import { CalendarCreateEventModal, type CalendarCreateDraft } from "./desktop/CalendarCreateEventModal"
+import { usePeopleOptional } from "../context/PeopleContext"
 import { withCalendarColorOverrides } from "../lib/calendar-colors"
 import { usePanelLayout } from "../lib/panel-layout"
 import { cn, formatShortDate } from "../lib/utils"
@@ -26,7 +30,7 @@ import { CalendarEventDetailModal } from "./desktop/CalendarEventDetailModal"
 import { CalendarEventRow } from "./CalendarEventRow"
 import { CalendarPanelDesktopSkeleton } from "./desktop/DesktopSkeleton"
 import { hasElectronBridge } from "../lib/platform/electron-bridge"
-import { isMobileNotch } from "../lib/platform/runtime"
+import { isPocketNotchShell } from "../lib/platform/runtime"
 import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
 import { MobileKvPendingNotice } from "./mobile/MobileKvPendingNotice"
 import { MobileSupabaseSyncNote } from "./mobile/MobileSupabaseSyncNote"
@@ -82,6 +86,8 @@ function CalendarPanelBody({
   const [selected, setSelected] = useState(() => new Date().toISOString().slice(0, 10))
   const [detailEventId, setDetailEventId] = useState<string | null>(null)
   const [movingCalendar, setMovingCalendar] = useState(false)
+  const [createDraft, setCreateDraft] = useState<CalendarCreateDraft | null>(null)
+  const peopleCtx = usePeopleOptional()
 
   const calendars = useMemo(
     () => withCalendarColorOverrides(mergeCalendarSources(snapshot), calendarColorOverrides),
@@ -165,7 +171,7 @@ function CalendarPanelBody({
     )
   }
 
-  const mobileCalendar = isMobileNotch() && !hasElectronBridge()
+  const mobileCalendar = isPocketNotchShell() && !hasElectronBridge()
 
   if (shouldShowIntegrationSetup(snapshot.configured, loading)) {
     return (
@@ -237,6 +243,22 @@ function CalendarPanelBody({
         />
       </div>
     )
+  }
+
+  const saveCreatedEvent = (input: CreateCalendarEventInput) => {
+    void (async () => {
+      const result = await createGoogleCalendarEvent(input)
+      if (!result.ok) return
+      setCreateDraft(null)
+      setSelected(result.event.start.slice(0, 10))
+      setDetailEventId(result.event.id)
+      if (input.personIds?.length && peopleCtx?.linkToEvent) {
+        for (const personId of input.personIds) {
+          await peopleCtx.linkToEvent(result.event, personId)
+        }
+      }
+      void onRefresh?.()
+    })()
   }
 
   const monthNav = (
@@ -351,9 +373,26 @@ function CalendarPanelBody({
       <div className="mb-4">{monthNav}</div>
       <div className="mb-5">{monthGrid}</div>
       <section className="mb-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-black/40 dark:text-white/40">
-          {formatShortDate(selected + "T12:00:00")}
-        </p>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-black/40 dark:text-white/40">
+            {formatShortDate(selected + "T12:00:00")}
+          </p>
+          {hasElectronBridge() && activeWritableCalendars.length > 0 ? (
+            <button
+              type="button"
+              onClick={() =>
+                setCreateDraft({
+                  dayKey: selected,
+                  startMin: 9 * 60,
+                  endMin: 10 * 60,
+                })
+              }
+              className="rounded-full bg-[#4285f4] px-3 py-1 text-[11px] font-semibold text-white"
+            >
+              Add event
+            </button>
+          ) : null}
+        </div>
         <ul className="mt-2 space-y-2">
           {dayEvents.length === 0 ? (
             <li className="list-none text-[13px] text-black/40 dark:text-white/40">
@@ -405,6 +444,15 @@ function CalendarPanelBody({
             ? (destinationId) => moveEventToCalendar(detailEvent, destinationId)
             : undefined
         }
+      />
+      <CalendarCreateEventModal
+        open={createDraft != null}
+        draft={createDraft}
+        calendars={activeWritableCalendars}
+        defaultCalendarId={activeWritableCalendars[0]?.id ?? null}
+        clockFormat={clockFormat}
+        onClose={() => setCreateDraft(null)}
+        onSave={saveCreatedEvent}
       />
     </div>
   )
