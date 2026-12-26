@@ -5,9 +5,11 @@ import {
   CloudSun,
   Home,
   Gamepad2,
+  LayoutDashboard,
   Leaf,
   Languages,
   LineChart,
+  Moon,
   Settings,
   Timer,
   Users,
@@ -1285,6 +1287,8 @@ export function Notch() {
 
 function railTabIcon(panel: Panel) {
   switch (panel) {
+    case "overview":
+      return <LayoutDashboard className="size-4" strokeWidth={1.75} />
     case "weather":
       return <CloudSun className="size-4" strokeWidth={1.75} />
     case "spotify":
@@ -1297,6 +1301,8 @@ function railTabIcon(panel: Panel) {
       return <CalendarDays className="size-4" strokeWidth={1.75} />
     case "people":
       return <Users className="size-4" strokeWidth={1.75} />
+    case "health":
+      return <Moon className="size-4" strokeWidth={1.75} />
     case "cursor":
       return <Icon icon="simple-icons:cursor" className="size-4" aria-hidden />
     case "clock":
@@ -1334,6 +1340,7 @@ const RAIL_TAB_LABELS: Record<Panel, string> = {
   air: "Air quality",
   calendar: "Calendar",
   people: "People",
+  health: "Health",
   cursor: "Cursor",
   clock: "Clock",
   pacman: "Pac-Man",

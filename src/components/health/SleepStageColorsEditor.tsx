@@ -1,4 +1,4 @@
-import { updateSettings, useSettings } from "../../config/settings-store"
+import { getSettings, updateSettings, useSettings } from "../../config/settings-store"
 import {
   DEFAULT_SLEEP_STAGE_COLORS,
   resolveSleepStageColors,
@@ -24,7 +24,7 @@ export function SleepStageColorsEditor({ className }: Props) {
 
   const patchColor = (key: SleepStageColorKey, hex: string) => {
     void updateSettings({
-      health: { sleepStages: { ...colors, [key]: hex } },
+      health: { ...getSettings().health, sleepStages: { ...colors, [key]: hex } },
     })
   }
 
@@ -57,7 +57,10 @@ export function SleepStageColorsEditor({ className }: Props) {
         className="self-start text-[11px] font-medium text-black/45 underline-offset-2 hover:text-black/70 hover:underline dark:text-white/45 dark:hover:text-white/70"
         onClick={() =>
           void updateSettings({
-            health: { sleepStages: { ...DEFAULT_SLEEP_STAGE_COLORS } },
+            health: {
+              ...getSettings().health,
+              sleepStages: { ...DEFAULT_SLEEP_STAGE_COLORS },
+            },
           })
         }
       >

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react"
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react"
 import { Bell, CheckCheck, ClipboardCopy, Loader2 } from "lucide-react"
 import type { GitHubNotification } from "../lib/github"
 import {
@@ -56,7 +63,7 @@ export function GitHubNotificationsMenu({ seed, onInboxChanged, className }: Pro
 
   useEffect(() => {
     if (!open) return
-    const onPointerDown = (e: MouseEvent) => {
+    const onPointerDown = (e: globalThis.MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -248,7 +255,7 @@ function NotificationQuickActions({
   url: string
   onMarkRead: () => void
 }) {
-  const copyLink = async (e: MouseEvent) => {
+  const copyLink = async (e: ReactMouseEvent) => {
     e.stopPropagation()
     try {
       await navigator.clipboard.writeText(url)
