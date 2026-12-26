@@ -19,10 +19,15 @@ import { PanelPageHeader } from "./desktop/PanelPageHeader"
 import { SegmentedControl } from "./SegmentedControl"
 import { YearWallpaperPreview } from "./YearWallpaperPreview"
 import { ClerkAuthControls } from "./ClerkAuthControls"
-import { isMobileNotch } from "../lib/platform/runtime"
+import { isPocketNotchShell } from "../lib/platform/runtime"
 import { MobileIntegrationNotice } from "./mobile/MobileIntegrationNotice"
 import type { CalendarSnapshot } from "../lib/calendar"
 import { CalendarSettingsDialog } from "./desktop/CalendarSettingsDialog"
+import {
+  SettingsBackupSection,
+  SettingsConnectionHealthSection,
+} from "./SettingsOperationalPanel"
+import { SleepStageColorsEditor } from "./health/SleepStageColorsEditor"
 
 type Props = {
   spotifyConnected: boolean
@@ -63,7 +68,7 @@ export function SettingsPanel({
 }: Props) {
   const s = useSettings()
   const desktop = usePanelLayout() === "desktop"
-  const mobile = isMobileNotch()
+  const mobile = isPocketNotchShell()
   const dark = useTheme()
   const year = new Date().getFullYear()
   const wallpaper = mergeYearWallpaper(s.yearWallpaper)
@@ -132,6 +137,25 @@ export function SettingsPanel({
           Spotify, GitHub, Google Calendar, and Strava connect in desktop Notch. Here you can tune
           units, location, privacy, and account sync.
         </MobileIntegrationNotice>
+      ) : null}
+
+      {mobile ? (
+        <div className="mb-4">
+          <SettingsTile col={12}>
+            <Section
+              title="Markets watchlist"
+              description="Crypto loads live on phone; stocks sync from desktop when signed in."
+            >
+              <WatchlistField
+                value={s.markets.watchlist.map((w) => w.symbol).join(", ")}
+                onSave={(raw) => {
+                  const items = parseWatchlist(raw)
+                  void updateSettings({ markets: { ...s.markets, watchlist: items } })
+                }}
+              />
+            </Section>
+          </SettingsTile>
+        </div>
       ) : null}
 
       <SettingsShell>
@@ -221,6 +245,13 @@ export function SettingsPanel({
                 }
               />
             </Row>
+          </Section>
+          <Section
+            title="Health"
+            nested
+            description="Stage colors for sleep bars and the 14-night trend."
+          >
+            <SleepStageColorsEditor />
           </Section>
         </SettingsTile>
 
@@ -618,6 +649,21 @@ export function SettingsPanel({
         ) : null}
 
         <SettingsGroupLabel title="Account" />
+
+        <SettingsTile col={12}>
+          <Section
+            title="Disaster recovery"
+            description="Encrypted JSON backup of settings and OAuth tokens on this PC."
+          >
+            <SettingsBackupSection />
+          </Section>
+        </SettingsTile>
+
+        <SettingsTile col={12}>
+          <Section title="Connection health" description="Tokens, Postgres, and SSH at a glance.">
+            <SettingsConnectionHealthSection />
+          </Section>
+        </SettingsTile>
 
         <SettingsTile col={6}>
           <Section title="Clerk">

@@ -1,4 +1,6 @@
-const { shell } = require("electron")
+const { shell, BrowserWindow } = require("electron")
+const operationalHealth = require("../operational-health.cjs")
+const backupBundle = require("../backup-bundle.cjs")
 const db = require("../db.cjs")
 const spotify = require("../spotify.cjs")
 const spotifyLibrary = require("../spotify-library.cjs")
@@ -709,6 +711,19 @@ function registerServicesIpc(ipcMain, deps) {
     }
   })
 
+  ipcMain.handle("calendar:create-sleep-event", async (_event, payload) => {
+    try {
+      return await calendar.createSleepEvent(payload)
+    } catch (err) {
+      const code = err && typeof err === "object" && "code" in err ? String(err.code) : ""
+      if (code === "not_connected") return { ok: false, error: "not_connected" }
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "create_failed",
+      }
+    }
+  })
+
   ipcMain.handle("calendar:delete-event", async (_event, payload) => {
     try {
       return await calendar.deleteEvent(payload)
@@ -772,6 +787,42 @@ function registerServicesIpc(ipcMain, deps) {
     const next = settingsStore.resetSettings()
     syncLaunchAtLogin(true)
     return next
+  })
+
+  ipcMain.handle("operational:health", async () => {
+    try {
+      return await operationalHealth.collectOperationalHealth()
+    } catch (err) {
+      return {
+        collectedAt: Date.now(),
+        error: err instanceof Error ? err.message : "health_error",
+      }
+    }
+  })
+
+  ipcMain.handle("backup:export", async (event, payload) => {
+    const parentWindow = BrowserWindow.fromWebContents(event.sender)
+    try {
+      return await backupBundle.exportBackup({
+        parentWindow: parentWindow ?? undefined,
+        passphrase: payload?.passphrase,
+      })
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "export_failed" }
+    }
+  })
+
+  ipcMain.handle("backup:import", async (event, payload) => {
+    const parentWindow = BrowserWindow.fromWebContents(event.sender)
+    try {
+      return await backupBundle.importBackup({
+        parentWindow: parentWindow ?? undefined,
+        passphrase: payload?.passphrase,
+        settingsStore,
+      })
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "import_failed" }
+    }
   })
 
   ipcMain.handle("controls:status", async () => {

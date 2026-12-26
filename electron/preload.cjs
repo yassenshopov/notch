@@ -67,6 +67,13 @@ contextBridge.exposeInMainWorld("notch", {
     set: (partial) => ipcRenderer.invoke("settings:set", partial),
     reset: () => ipcRenderer.invoke("settings:reset"),
   },
+  operational: {
+    health: () => ipcRenderer.invoke("operational:health"),
+  },
+  backup: {
+    export: (options) => ipcRenderer.invoke("backup:export", options),
+    import: (options) => ipcRenderer.invoke("backup:import", options),
+  },
   clerk: {
     setSession: (payload) => ipcRenderer.invoke("clerk:set-session", payload),
     clearSession: () => ipcRenderer.invoke("clerk:clear-session"),
@@ -215,6 +222,7 @@ contextBridge.exposeInMainWorld("notch", {
     connect: () => ipcRenderer.invoke("calendar:connect"),
     disconnect: () => ipcRenderer.invoke("calendar:disconnect"),
     createEvent: (payload) => ipcRenderer.invoke("calendar:create-event", payload),
+    createSleepEvent: (payload) => ipcRenderer.invoke("calendar:create-sleep-event", payload),
     deleteEvent: (payload) => ipcRenderer.invoke("calendar:delete-event", payload),
     updateEvent: (payload) => ipcRenderer.invoke("calendar:update-event", payload),
     moveEvent: (payload) => ipcRenderer.invoke("calendar:move-event", payload),

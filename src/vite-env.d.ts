@@ -201,6 +201,25 @@ interface NotchBridge {
     set: (partial: Record<string, unknown>) => Promise<Record<string, unknown>>
     reset: () => Promise<Record<string, unknown>>
   }
+  operational?: {
+    health: () => Promise<import("./lib/integration-health").OperationalHealthSnapshot>
+  }
+  backup?: {
+    export: (options?: { passphrase?: string }) => Promise<{
+      ok: boolean
+      cancelled?: boolean
+      path?: string
+      encrypted?: boolean
+      error?: string
+    }>
+    import: (options?: { passphrase?: string }) => Promise<{
+      ok: boolean
+      cancelled?: boolean
+      restoredSettings?: boolean
+      tokenKeys?: string[]
+      error?: string
+    }>
+  }
   clerk?: NotchClerkBridge
   markets: {
     snapshot: (watchlist?: import("./config/settings").MarketWatchItem[]) => Promise<MarketsSnapshot>
@@ -315,6 +334,11 @@ interface NotchBridge {
     createEvent: (
       payload: import("./lib/calendar").CreateCalendarEventInput,
     ) => Promise<import("./lib/calendar").CreateCalendarEventResult>
+    createSleepEvent: (payload: {
+      sleepStart: string
+      sleepEnd: string
+      calendarName?: string
+    }) => Promise<import("./lib/calendar").CreateCalendarEventResult>
     deleteEvent: (
       payload: import("./lib/calendar").DeleteCalendarEventInput,
     ) => Promise<import("./lib/calendar").DeleteCalendarEventResult>

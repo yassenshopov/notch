@@ -53,8 +53,16 @@ function resetSettings() {
   return {}
 }
 
+function replaceSettings(next) {
+  const safe = next && typeof next === "object" && !Array.isArray(next) ? next : {}
+  fs.writeFileSync(settingsPath(), JSON.stringify(safe, null, 2), "utf8")
+  void settingsPersistence.pushToDb(safe).catch(() => {})
+  return safe
+}
+
 module.exports = {
   readSettings,
   writeSettings,
   resetSettings,
+  replaceSettings,
 }
