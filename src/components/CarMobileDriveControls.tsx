@@ -1,8 +1,9 @@
+import { isClerkConfigured } from "../lib/clerk-config"
 import { isMobileNotch } from "../lib/platform/runtime"
 import { useCarDriveJourney } from "../hooks/useCarDriveJourney"
 import { CarDriveJourneyCard } from "./mobile/CarDriveJourneyCard"
 
-export function CarMobileDriveControls() {
+function CarMobileDriveControlsLoaded() {
   const {
     state,
     needsAccount,
@@ -11,8 +12,6 @@ export function CarMobileDriveControls() {
     endJourney,
     dismissDone,
   } = useCarDriveJourney()
-
-  if (!isMobileNotch()) return null
 
   return (
     <CarDriveJourneyCard
@@ -24,4 +23,9 @@ export function CarMobileDriveControls() {
       onConnectAdapter={() => void connectAdapter()}
     />
   )
+}
+
+export function CarMobileDriveControls() {
+  if (!isMobileNotch() || !isClerkConfigured()) return null
+  return <CarMobileDriveControlsLoaded />
 }

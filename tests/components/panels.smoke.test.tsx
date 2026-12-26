@@ -30,7 +30,6 @@ describe("NotchActivePanel desktop smoke", () => {
         },
         { timeout: 15_000 },
       )
-      view.unmount()
     })
   }
 

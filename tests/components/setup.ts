@@ -1,8 +1,17 @@
 import React from "react"
-import { vi } from "vitest"
+import { cleanup } from "@testing-library/react"
+import { afterEach, vi } from "vitest"
 import { installNotchBridgeMock } from "../fixtures/electron-bridge-mock"
 
 ;(globalThis as typeof globalThis & { React: typeof React }).React = React
+
+vi.mock("@iconify/react", () => ({
+  Icon: ({ icon }: { icon?: string }) => React.createElement("span", { "data-icon": icon }),
+  addIcon: () => {},
+  addCollection: () => {},
+  disableCache: () => {},
+  enableCache: () => {},
+}))
 
 vi.mock("@clerk/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@clerk/react")>()
@@ -15,6 +24,11 @@ vi.mock("@clerk/react", async (importOriginal) => {
 })
 
 installNotchBridgeMock()
+
+afterEach(async () => {
+  cleanup()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+})
 
 class ResizeObserverStub {
   observe() {}

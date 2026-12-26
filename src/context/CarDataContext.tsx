@@ -1,5 +1,7 @@
 import { useSession, useUser } from "../lib/clerk-ui"
+import { clerkPublishableKey } from "../lib/clerk-config"
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
+import type { SupabaseClient } from "@supabase/supabase-js"
 import dbTripsBundle from "../data/mobile-trips-db.json"
 import { applyMazda6ObdSession } from "../lib/car-obd-session"
 import {
@@ -43,26 +45,33 @@ function mergeTripLists(...lists: CarTrip[][]): CarTrip[] {
   return [...byId.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 }
 
-export function CarDataProvider({
-  carId,
-  children,
-}: {
+type CarDataClerkProps = {
   carId: CarId
   children: ReactNode
-}) {
+  clerkUserId: string | null
+  userLoaded: boolean
+  sessionLoaded: boolean
+  getSupabase: () => SupabaseClient | null
+}
+
+function CarDataProviderInner({
+  carId,
+  children,
+  clerkUserId,
+  userLoaded,
+  sessionLoaded,
+  getSupabase,
+}: CarDataClerkProps) {
   const [id, setId] = useState<CarId>(carId)
   const [mobileTrips, setMobileTrips] = useState<CarTrip[]>([])
   const [tripsLoadError, setTripsLoadError] = useState<string | null>(null)
-  const { user, isLoaded: userLoaded } = useUser()
-  const { isLoaded: sessionLoaded } = useSession()
-  const getSupabase = useClerkSupabaseClient()
 
   const refreshTrips = useCallback(async () => {
     const localMobile = isMobileNotch() ? await loadStoredTrips(id) : []
 
-    const client = userLoaded && user && isClerkSupabaseConfigured() ? getSupabase() : null
-    if (client && user?.id) {
-      const remote = await listCarTripsFromSupabase(client, user.id, id)
+    const client = userLoaded && clerkUserId && isClerkSupabaseConfigured() ? getSupabase() : null
+    if (client && clerkUserId) {
+      const remote = await listCarTripsFromSupabase(client, clerkUserId, id)
       if (!remote.error) {
         setMobileTrips(isMobileNotch() ? mergeTripLists(localMobile, remote.trips) : remote.trips)
         setTripsLoadError(null)
@@ -96,7 +105,7 @@ export function CarDataProvider({
 
     setMobileTrips(bundled)
     if (!client) setTripsLoadError(null)
-  }, [id, user, userLoaded, getSupabase])
+  }, [clerkUserId, id, userLoaded, getSupabase])
 
   useEffect(() => {
     void refreshTrips()
@@ -104,7 +113,13 @@ export function CarDataProvider({
 
   /** Flush phone → Supabase whenever Clerk session is ready and trips are pending. */
   useEffect(() => {
-    if (!isMobileNotch() || !userLoaded || !sessionLoaded || !user?.id || !isClerkSupabaseConfigured()) {
+    if (
+      !isMobileNotch() ||
+      !userLoaded ||
+      !sessionLoaded ||
+      !clerkUserId ||
+      !isClerkSupabaseConfigured()
+    ) {
       return
     }
 
@@ -118,7 +133,7 @@ export function CarDataProvider({
       if (!getSupabase()) return
 
       const res = await syncPendingCarTripsToDb(id, {
-        clerkUserId: user.id,
+        clerkUserId,
         getSupabase,
       })
       if (res.ok && res.synced > 0) await refreshTrips()
@@ -131,7 +146,7 @@ export function CarDataProvider({
       cancelled = true
       if (timer) clearInterval(timer)
     }
-  }, [id, user, userLoaded, sessionLoaded, getSupabase, refreshTrips])
+  }, [clerkUserId, id, userLoaded, sessionLoaded, getSupabase, refreshTrips])
 
   const snapshot = useMemo(() => {
     const hit = CAR_CATALOG.find((c) => c.id === id)
@@ -143,10 +158,10 @@ export function CarDataProvider({
   const syncToCloud = useCallback(
     () =>
       syncPendingCarTripsToDb(id, {
-        clerkUserId: user?.id ?? null,
+        clerkUserId,
         getSupabase,
       }),
-    [id, user?.id, getSupabase],
+    [clerkUserId, id, getSupabase],
   )
 
   const value = useMemo(
@@ -155,6 +170,47 @@ export function CarDataProvider({
   )
 
   return <CarDataContext.Provider value={value}>{children}</CarDataContext.Provider>
+}
+
+function CarDataProviderAuthed({ carId, children }: { carId: CarId; children: ReactNode }) {
+  const { user, isLoaded: userLoaded } = useUser()
+  const { isLoaded: sessionLoaded } = useSession()
+  const getSupabase = useClerkSupabaseClient()
+
+  return (
+    <CarDataProviderInner
+      carId={carId}
+      clerkUserId={user?.id ?? null}
+      userLoaded={userLoaded}
+      sessionLoaded={sessionLoaded}
+      getSupabase={getSupabase}
+    >
+      {children}
+    </CarDataProviderInner>
+  )
+}
+
+export function CarDataProvider({
+  carId,
+  children,
+}: {
+  carId: CarId
+  children: ReactNode
+}) {
+  if (!clerkPublishableKey()) {
+    return (
+      <CarDataProviderInner
+        carId={carId}
+        clerkUserId={null}
+        userLoaded
+        sessionLoaded
+        getSupabase={() => null}
+      >
+        {children}
+      </CarDataProviderInner>
+    )
+  }
+  return <CarDataProviderAuthed carId={carId}>{children}</CarDataProviderAuthed>
 }
 
 export function useCarData(): CarDataContextValue {
