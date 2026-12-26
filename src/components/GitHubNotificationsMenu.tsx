@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react"
-import { Bell, CheckCheck, Loader2 } from "lucide-react"
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react"
+import { Bell, CheckCheck, ClipboardCopy, Loader2 } from "lucide-react"
 import type { GitHubNotification } from "../lib/github"
 import {
   fetchGitHubNotificationsInbox,
@@ -239,6 +239,51 @@ function mergeNotificationLists(
   return seed.map((n) => byId.get(n.id) ?? n)
 }
 
+function NotificationQuickActions({
+  unread,
+  url,
+  onMarkRead,
+}: {
+  unread: boolean
+  url: string
+  onMarkRead: () => void
+}) {
+  const copyLink = async (e: MouseEvent) => {
+    e.stopPropagation()
+    try {
+      await navigator.clipboard.writeText(url)
+    } catch {
+      // ignore
+    }
+  }
+
+  return (
+    <div className="absolute right-2 top-2 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+      <button
+        type="button"
+        aria-label="Copy link"
+        onClick={(e) => void copyLink(e)}
+        className="rounded-md p-1.5 text-black/40 hover:bg-black/5 dark:text-white/45 dark:hover:bg-white/8"
+      >
+        <ClipboardCopy className="size-3.5" aria-hidden />
+      </button>
+      {unread ? (
+        <button
+          type="button"
+          aria-label="Mark as read"
+          onClick={(e) => {
+            e.stopPropagation()
+            onMarkRead()
+          }}
+          className="rounded-md p-1.5 text-black/40 hover:bg-black/5 dark:text-white/45 dark:hover:bg-white/8"
+        >
+          <CheckCheck className="size-3.5" aria-hidden />
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 function NotificationRow({
   notification: n,
   onOpen,
@@ -315,19 +360,7 @@ function NotificationRow({
           </span>
         </span>
       </button>
-      {n.unread ? (
-        <button
-          type="button"
-          aria-label="Mark as read"
-          onClick={(e) => {
-            e.stopPropagation()
-            onMarkRead()
-          }}
-          className="absolute right-2 top-2 rounded-md p-1.5 text-[10px] font-medium text-black/40 opacity-0 transition-opacity hover:bg-black/5 group-hover:opacity-100 dark:text-white/45 dark:hover:bg-white/8"
-        >
-          <CheckCheck className="size-3.5" aria-hidden />
-        </button>
-      ) : null}
+      <NotificationQuickActions unread={n.unread} url={n.url} onMarkRead={onMarkRead} />
     </div>
   )
 }
